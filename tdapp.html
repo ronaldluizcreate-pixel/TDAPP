@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#FBFBFA" />
+  <title>Mente Leve — Captura Rápida</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@1.33.0/dist/umd/lucide.min.js"></script>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+
+  <!-- Firebase Compat SDK (Pronto para ativar na etapa de configuração) -->
+  <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-database-compat.js"></script>
+
+  <style>
+    :root {
+      --bg-canvas: #FBFBFA;
+      --surface: #FFFFFF;
+      --border-subtle: #EAEAE6;
+      --text-primary: #1F1F1D;
+      --text-secondary: #6E6E6A;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    /* Animação de entrada escalonada dos cards */
+    @keyframes cardPopIn {
+      0% {
+        opacity: 0;
+        transform: translateY(16px) scale(0.96);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .block-card {
+      animation: cardPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.25s ease;
+      will-change: transform;
+    }
+
+    .block-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.06);
+    }
+
+    .block-card:active {
+      transform: scale(0.98);
+    }
+
+    /* Pulso do microfone */
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+
+    .recording-pulse {
+      animation: pulseRing 1.4s infinite;
+      background-color: #FEE2E2 !important;
+      color: #DC2626 !important;
+    }
+
+    /* Modal Backdrop e Expansão */
+    .modal-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .modal-backdrop.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-panel {
+      transform: translateY(20px) scale(0.96);
+      opacity: 0;
+      transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1),
+                  opacity 0.25s ease;
+    }
+
+    .modal-backdrop.active .modal-panel {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+
+    /* Check animado estilo iOS */
+    .task-item {
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .task-item.completed .task-text {
+      text-decoration: line-through;
+      color: #9CA3AF;
+    }
+
+    /* Toast de feedback */
+    @keyframes toastSlide {
+      0% { opacity: 0; transform: translate(-50%, 16px) scale(0.95); }
+      15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      85% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -8px) scale(0.97); }
+    }
+
+    .toast-animate {
+      animation: toastSlide 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #E2E2DE; border-radius: 99px; }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Canvas invisível para partículas de dopamina ao concluir tarefas -->
+  <canvas id="particleCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- Container Principal -->
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-24">
+    
+    <!-- Cabeçalho Minimalista -->
+    <header class="flex items-center justify-between mb-7">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="syncStatus" class="text-xs font-medium text-[#6E6E6A] tracking-wide uppercase">Modo Local Ativo</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#1F1F1D] mt-1">
+          Esvazie a mente
+        </h1>
+      </div>
+
+      <button onclick="openConfigModal()" title="Conexão Firebase & Vercel"
+        class="p-2.5 rounded-xl bg-white border border-[#EAEAE6] text-[#6E6E6A] hover:text-[#1F1F1D] hover:border-gray-300 transition shadow-xs">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+      </button>
+    </header>
+
+    <!-- Caixa de Captura Ultrarrápida -->
+    <section class="relative mb-9">
+      <form id="captureForm" class="relative group">
+        <div class="flex items-center bg-white rounded-2xl border border-[#EAEAE6] shadow-[0_8px_30px_rgb(0,0,0,0.04)] focus-within:border-gray-400 focus-within:shadow-[0_12px_36px_rgb(0,0,0,0.07)] transition-all duration-300 px-4 py-3 sm:py-3.5">
+          <i data-lucide="sparkles" class="w-5 h-5 text-amber-500 mr-3 shrink-0 transition-transform duration-300 group-focus-within:rotate-12"></i>
+          
+          <input
+            id="quickInput"
+            type="text"
+            autocomplete="off"
+            placeholder="Ex: Comprar desinfetante, Pagar boleto, Pesquisar..."
+            class="w-full bg-transparent text-base sm:text-[17px] text-[#1F1F1D] placeholder-[#9E9E99] focus:outline-none"
+          />
+
+          <div class="flex items-center gap-1.5 ml-2 shrink-0">
+            <!-- Botão de Voz -->
+            <button
+              type="button"
+              id="voiceBtn"
+              onclick="toggleVoiceCapture()"
+              title="Ditar anotação"
+              class="p-2.5 rounded-xl text-[#6E6E6A] hover:bg-gray-100 transition active:scale-90">
+              <i data-lucide="mic" class="w-5 h-5"></i>
+            </button>
+
+            <!-- Botão Enviar -->
+            <button
+              type="submit"
+              id="submitBtn"
+              class="px-4 py-2.5 rounded-xl bg-[#1F1F1D] text-white text-sm font-medium hover:bg-black transition active:scale-95 flex items-center gap-1.5 shadow-xs">
+              <span>Salvar</span>
+              <i data-lucide="arrow-up" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Dica contextual sutil -->
+      <div class="flex items-center justify-between mt-2.5 px-1 text-xs text-[#8C8C87]">
+        <span>O verbo inicial organiza automaticamente em blocos.</span>
+        <button type="button" onclick="seedExamples()" id="seedBtn" class="underline hover:text-[#1F1F1D] transition">
+          Testar exemplos
+        </button>
+      </div>
+    </section>
+
+    <!-- Grade de Blocos Dinâmicos -->
+    <section>
+      <div class="flex items-center justify-between mb-4 px-1">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-[#6E6E6A]">
+          Seus Blocos de Contexto
+        </h2>
+        <span id="totalCounter" class="text-xs font-medium text-[#8C8C87]">0 pendências</span>
+      </div>
+
+      <!-- Grid Responsivo -->
+      <div id="blocksGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <!-- Cards renderizados via JS -->
+      </div>
+
+      <!-- Estado Vazio -->
+      <div id="emptyState" class="hidden text-center py-16 px-6 bg-white/60 rounded-3xl border border-dashed border-[#E2E2DE]">
+        <div class="w-12 h-12 rounded-2xl bg-gray-100 text-gray-500 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="feather" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-base font-semibold text-[#1F1F1D]">Cabeça livre por enquanto</h3>
+        <p class="text-sm text-[#6E6E6A] max-w-xs mx-auto mt-1">
+          Digite qualquer pensamento acima começando com um verbo como <strong>Comprar</strong>, <strong>Pagar</strong> ou <strong>Pesquisar</strong>.
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal de Foco do Bloco Selecionado -->
+  <div id="blockModal" class="modal-backdrop fixed inset-0 z-40 bg-black/25 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="closeModalOnBackdrop(event)">
+    <div class="modal-panel w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border border-[#EAEAE6] shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
+      
+      <!-- Faixa superior colorida do bloco -->
+      <div id="modalHeaderBar" class="px-6 pt-6 pb-4 border-b border-[#F1F1EE] flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div id="modalIconWrap" class="w-10 h-10 rounded-2xl flex items-center justify-center">
+            <i id="modalIcon" data-lucide="folder" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 id="modalTitle" class="text-xl font-bold text-[#1F1F1D]">Bloco</h3>
+            <p id="modalSubtitle" class="text-xs text-[#6E6E6A]">0 itens pendentes</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button onclick="clearCompletedInBlock()" title="Limpar concluídos"
+            class="p-2 rounded-xl text-[#6E6E6A] hover:bg-gray-100 hover:text-[#1F1F1D] transition text-xs font-medium flex items-center gap-1">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </button>
+          <button onclick="closeBlockModal()"
+            class="p-2 rounded-xl text-[#6E6E6A] hover:bg-gray-100 hover:text-[#1F1F1D] transition">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Input direto dentro do bloco -->
+      <form id="insideBlockForm" class="px-6 py-3 bg-[#FBFBFA] border-b border-[#F1F1EE] flex items-center gap-2">
+        <input
+          id="insideBlockInput"
+          type="text"
+          placeholder="Adicionar direto neste bloco..."
+          class="w-full bg-transparent text-sm text-[#1F1F1D] placeholder-[#9E9E99] focus:outline-none"
+        />
+        <button type="submit" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#1F1F1D] text-white hover:bg-black transition">
+          + Add
+        </button>
+      </form>
+
+      <!-- Lista de Itens do Bloco -->
+      <div id="modalItemsList" class="p-4 sm:p-6 overflow-y-auto space-y-2.5 flex-1">
+        <!-- Itens renderizados via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Configuração Rápida (Firebase / Vercel) -->
+  <div id="configModal" class="modal-backdrop fixed inset-0 z-40 bg-black/25 flex items-center justify-center p-4" onclick="if(event.target===this) closeConfigModal()">
+    <div class="modal-panel w-full max-w-md bg-white rounded-3xl border border-[#EAEAE6] shadow-2xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-[#1F1F1D]">Sincronização & API</h3>
+        <button onclick="closeConfigModal()" class="p-1.5 rounded-xl text-[#6E6E6A] hover:bg-gray-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-[#6E6E6A] mb-4 leading-relaxed">
+        Cole abaixo a URL do seu Realtime Database do Firebase e o endpoint da Vercel para unificar com o Atalho do iPhone.
+      </p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-[#1F1F1D] mb-1">Firebase Database URL</label>
+          <input id="cfgFirebaseUrl" type="url" placeholder="https://seu-projeto-default-rtdb.firebaseio.com"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAE6] text-sm focus:outline-none focus:border-gray-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#1F1F1D] mb-1">Endpoint Vercel (Opcional agora)</label>
+          <input id="cfgVercelUrl" type="url" placeholder="https://seu-app.vercel.app/api/anotar"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAE6] text-sm focus:outline-none focus:border-gray-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#1F1F1D] mb-1">Token Pessoal</label>
+          <input id="cfgToken" type="password" placeholder="Seu token secreto"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAE6] text-sm focus:outline-none focus:border-gray-400" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 mt-6">
+        <button onclick="closeConfigModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-[#6E6E6A] hover:bg-gray-100">Cancelar</button>
+        <button onclick="saveCloudConfig()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#1F1F1D] text-white hover:bg-black">Salvar e Conectar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Flutuante -->
+  <div id="toastContainer" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. DICIONÁRIO DE VERBOS -> BLOCOS E PALETA PASTEL ANTI-FADIGA
+    // =========================================================================
+    const VERB_RULES = [
+      {
+        verbs: ['comprar', 'adquirir', 'encomendar', 'pedir', 'mercado', 'farmacia', 'farmácia'],
+        slug: 'compras',
+        titulo: 'Compras',
+        cor: '#10B981', // Esmeralda
+        bgSoft: '#ECFDF5',
+        borderSoft: '#A7F3D0',
+        icone: 'shopping-bag'
+      },
+      {
+        verbs: ['pagar', 'transferir', 'pix', 'quitar', 'cobrar', 'fatura', 'boleto', 'depositar'],
+        slug: 'pagamentos',
+        titulo: 'Pagamentos',
+        cor: '#F59E0B', // Âmbar
+        bgSoft: '#FFFBEB',
+        borderSoft: '#FDE68A',
+        icone: 'credit-card'
+      },
+      {
+        verbs: ['pesquisar', 'estudar', 'ler', 'buscar', 'investigar', 'aprender', 'revisar', 'ver'],
+        slug: 'pesquisas',
+        titulo: 'Pesquisas',
+        cor: '#3B82F6', // Azul calmo
+        bgSoft: '#EFF6FF',
+        borderSoft: '#BFDBFE',
+        icone: 'search'
+      },
+      {
+        verbs: ['programar', 'codar', 'desenvolver', 'criar', 'deployar', 'configurar', 'integrar', 'debugar', 'corrigir'],
+        slug: 'programacoes',
+        titulo: 'Programações',
+        cor: '#8B5CF6', // Violeta suave
+        bgSoft: '#F5F3FF',
+        borderSoft: '#DDD6FE',
+        icone: 'code-2'
+      },
+      {
+        verbs: ['ligar', 'mandar', 'enviar', 'responder', 'falar', 'avisar', 'chamar', 'marcar', 'agendar'],
+        slug: 'contatos',
+        titulo: 'Contatos & Mensagens',
+        cor: '#EC4899', // Rosa suave
+        bgSoft: '#FDF2F8',
+        borderSoft: '#FBCFE8',
+        icone: 'message-circle'
+      },
+      {
+        verbs: ['consertar', 'arrumar', 'limpar', 'organizar', 'lavar', 'trocar', 'instalar'],
+        slug: 'casa-manutencao',
+        titulo: 'Manutenção & Casa',
+        cor: '#14B8A6', // Teal
+        bgSoft: '#F0FDFA',
+        borderSoft: '#99F6E4',
+        icone: 'wrench'
+      }
+    ];
+
+    const FALLBACK_COLORS = [
+      { cor: '#6366F1', bgSoft: '#EEF2FF', borderSoft: '#C7D2FE', icone: 'bookmark' },
+      { cor: '#F97316', bgSoft: '#FFF7ED', borderSoft: '#FED7AA', icone: 'zap' },
+      { cor: '#06B6D4', bgSoft: '#ECFEFF', borderSoft: '#A5F3FC', icone: 'layers' }
+    ];
+
+    // =========================================================================
+    // 2. MOTOR LOCAL DE TRIAGEM POR VERBO E LIMPEZA DE CONTEXTO
+    // =========================================================================
+    function classifyThought(rawText) {
+      const cleaned = rawText.trim();
+      const words = cleaned.split(/\s+/);
+      const firstWordNorm = words[0]
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z]/g, '');
+
+      // Procura regra correspondente
+      const matchedRule = VERB_RULES.find(rule => rule.verbs.includes(firstWordNorm));
+
+      if (matchedRule) {
+        // Remove o verbo inicial e conectivos soltos ("depois sobre", "o", "a", "um", "uma")
+        let remainder = words.slice(1).join(' ');
+        remainder = remainder.replace(/^(depois\s+sobre|sobre|depois|o|a|os|as|um|uma|para)\s+/i, '').trim();
+        
+        // Se sobrou texto, capitaliza a primeira letra; senão mantém o original
+        const itemLimpo = remainder.length > 1
+          ? remainder.charAt(0).toUpperCase() + remainder.slice(1)
+          : cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+
+        return {
+          slug: matchedRule.slug,
+          titulo: matchedRule.titulo,
+          cor: matchedRule.cor,
+          bgSoft: matchedRule.bgSoft,
+          borderSoft: matchedRule.borderSoft,
+          icone: matchedRule.icone,
+          texto_limpo: itemLimpo,
+          texto_original: cleaned
+        };
+      }
+
+      // Se começar com um verbo no infinitivo não mapeado (-ar, -er, -ir), cria bloco dinâmico!
+      if (firstWordNorm.length > 3 && /(ar|er|ir)$/.test(firstWordNorm) && words.length > 1) {
+        const verbTitle = words[0].charAt(0).toUpperCase() + words[0].slice(1).toLowerCase();
+        const palette = FALLBACK_COLORS[firstWordNorm.length % FALLBACK_COLORS.length];
+        const remainder = words.slice(1).join(' ');
+        return {
+          slug: firstWordNorm,
+          titulo: verbTitle,
+          cor: palette.cor,
+          bgSoft: palette.bgSoft,
+          borderSoft: palette.borderSoft,
+          icone: palette.icone,
+          texto_limpo: remainder.charAt(0).toUpperCase() + remainder.slice(1),
+          texto_original: cleaned
+        };
+      }
+
+      // Bloco Geral ("Notas Rápidas")
+      return {
+        slug: 'notas-rapidas',
+        titulo: 'Notas Rápidas',
+        cor: '#64748B',
+        bgSoft: '#F8FAFC',
+        borderSoft: '#E2E8F0',
+        icone: 'sticky-note',
+        texto_limpo: cleaned.charAt(0).toUpperCase() + cleaned.slice(1),
+        texto_original: cleaned
+      };
+    }
+
+    // =========================================================================
+    // 3. ESTADO E PERSISTÊNCIA (LOCALSTORAGE + SINCRONIZAÇÃO FIREBASE)
+    // =========================================================================
+    let appState = { blocos: {} };
+    let activeBlockSlug = null;
+    let dbRef = null;
+
+    function loadLocalState() {
+      try {
+        const saved = localStorage.getItem('mente_leve_data_v1');
+        if (saved) appState = JSON.parse(saved);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem('mente_leve_data_v1', JSON.stringify(appState));
+      if (dbRef) {
+        dbRef.set(appState.blocos).catch(err => console.error('Erro Firebase:', err));
+      }
+      renderBlocks();
+      if (activeBlockSlug) renderModalItems(activeBlockSlug);
+    }
+
+    function initCloudConnection() {
+      const fbUrl = localStorage.getItem('cfg_firebase_url');
+      const statusEl = document.getElementById('syncStatus');
+
+      if (fbUrl) {
+        try {
+          if (!firebase.apps.length) {
+            firebase.initializeApp({ databaseURL: fbUrl });
+          }
+          dbRef = firebase.database().ref('blocos');
+          dbRef.on('value', (snapshot) => {
+            const val = snapshot.val();
+            appState.blocos = val || {};
+            localStorage.setItem('mente_leve_data_v1', JSON.stringify(appState));
+            renderBlocks();
+            if (activeBlockSlug) renderModalItems(activeBlockSlug);
+          });
+          statusEl.textContent = 'Nuvem Sincronizada';
+        } catch (e) {
+          statusEl.textContent = 'Erro na URL Firebase';
+        }
+      } else {
+        statusEl.textContent = 'Modo Local Ativo';
+      }
+    }
+
+    // =========================================================================
+    // 4. CAPTURA DE ANOTAÇÕES (LOCAL OU VIA API VERCEL)
+    // =========================================================================
+    async function handleNewNote(rawText) {
+      if (!rawText || !rawText.trim()) return;
+
+      const vercelUrl = localStorage.getItem('cfg_vercel_url');
+      const token = localStorage.getItem('cfg_token');
+
+      // Se a API da Vercel estiver configurada, envia para a IA classificar na nuvem
+      if (vercelUrl && dbRef) {
+        try {
+          showToast('Organizando pensamento...', '#1F1F1D');
+          const res = await fetch(vercelUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token || ''}`
+            },
+            body: JSON.stringify({ texto: rawText })
+          });
+          const data = await res.json();
+          if (data.ok) {
+            showToast(`Salvo em ${data.bloco} ✨`, data.cor || '#10B981');
+            return;
+          }
+        } catch (err) {
+          console.warn('Fallback para triagem local:', err);
+        }
+      }
+
+      // Triagem instantânea local (0ms de latência)
+      const parsed = classifyThought(rawText);
+      const itemId = 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+
+      if (!appState.blocos[parsed.slug]) {
+        appState.blocos[parsed.slug] = {
+          titulo: parsed.titulo,
+          cor: parsed.cor,
+          bgSoft: parsed.bgSoft,
+          borderSoft: parsed.borderSoft,
+          icone: parsed.icone,
+          itens: {}
+        };
+      }
+
+      appState.blocos[parsed.slug].itens = appState.blocos[parsed.slug].itens || {};
+      appState.blocos[parsed.slug].itens[itemId] = {
+        texto_limpo: parsed.texto_limpo,
+        texto_original: parsed.texto_original,
+        concluido: false,
+        criado_em: Date.now()
+      };
+
+      saveState();
+      showToast(`Guardado em ${parsed.titulo}`, parsed.cor);
+    }
+
+    document.getElementById('captureForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('quickInput');
+      const val = input.value;
+      input.value = '';
+      handleNewNote(val);
+    });
+
+    // Adicionar item direto dentro do modal de um bloco
+    document.getElementById('insideBlockForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!activeBlockSlug) return;
+      const input = document.getElementById('insideBlockInput');
+      const val = input.value.trim();
+      if (!val) return;
+
+      const itemId = 'item_' + Date.now();
+      appState.blocos[activeBlockSlug].itens = appState.blocos[activeBlockSlug].itens || {};
+      appState.blocos[activeBlockSlug].itens[itemId] = {
+        texto_limpo: val.charAt(0).toUpperCase() + val.slice(1),
+        texto_original: val,
+        concluido: false,
+        criado_em: Date.now()
+      };
+      input.value = '';
+      saveState();
+    });
+
+    // =========================================================================
+    // 5. RENDERIZAÇÃO DOS BLOCOS E MICRO-INTERAÇÕES
+    // =========================================================================
+    function renderBlocks() {
+      const grid = document.getElementById('blocksGrid');
+      const emptyState = document.getElementById('emptyState');
+      const totalCounter = document.getElementById('totalCounter');
+      const seedBtn = document.getElementById('seedBtn');
+
+      const slugs = Object.keys(appState.blocos || {});
+      let totalPending = 0;
+
+      if (slugs.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        totalCounter.textContent = '0 pendências';
+        seedBtn.classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      seedBtn.classList.add('hidden');
+
+      grid.innerHTML = slugs.map((slug, index) => {
+        const bloco = appState.blocos[slug];
+        const itensObj = bloco.itens || {};
+        const itensArr = Object.values(itensObj);
+        const pendingArr = itensArr.filter(i => !i.concluido);
+        totalPending += pendingArr.length;
+
+        // Preview discreto dos 2 primeiros itens pendentes
+        const previewText = pendingArr.length > 0
+          ? pendingArr.slice(0, 2).map(i => i.texto_limpo).join(' • ')
+          : 'Tudo concluído por aqui';
+
+        return `
+          <div
+            onclick="openBlockModal('${slug}')"
+            onmousemove="handleCardTilt(event, this)"
+            onmouseleave="resetCardTilt(this)"
+            style="animation-delay: ${index * 45}ms; border-color: ${bloco.borderSoft || '#EAEAE6'};"
+            class="block-card cursor-pointer bg-white rounded-2xl p-5 border flex flex-col justify-between min-h-[124px] relative overflow-hidden group">
+            
+            <!-- Faixa sutil lateral -->
+            <div style="background-color: ${bloco.cor};" class="absolute left-0 top-0 bottom-0 w-1.5 opacity-85"></div>
+
+            <div class="flex items-start justify-between pl-2">
+              <div class="flex items-center gap-3">
+                <div style="background-color: ${bloco.bgSoft || '#F3F4F6'}; color: ${bloco.cor};"
+                     class="w-10 h-10 rounded-xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+                  <i data-lucide="${bloco.icone || 'folder'}" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="font-bold text-base text-[#1F1F1D] leading-tight">${bloco.titulo}</h3>
+                  <span class="text-xs text-[#6E6E6A]">
+                    ${pendingArr.length} ${pendingArr.length === 1 ? 'pendente' : 'pendentes'}
+                  </span>
+                </div>
+              </div>
+
+              <span style="background-color: ${bloco.bgSoft || '#F3F4F6'}; color: ${bloco.cor};"
+                    class="text-xs font-bold px-2.5 py-1 rounded-full">
+                ${pendingArr.length}
+              </span>
+            </div>
+
+            <p class="pl-2 mt-4 text-xs text-[#6E6E6A] truncate">
+              ${escapeHtml(previewText)}
+            </p>
+          </div>
+        `;
+      }).join('');
+
+      totalCounter.textContent = `${totalPending} ${totalPending === 1 ? 'pendência' : 'pendências'}`;
+      lucide.createIcons();
+    }
+
+    // Efeito sutil de inclinação física ao passar o mouse
+    function handleCardTilt(e, card) {
+      const rect = card.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width - 0.5;
+      const y = (e.clientY - rect.top) / rect.height - 0.5;
+      card.style.transform = `translateY(-3px) perspective(600px) rotateX(${-y * 4}deg) rotateY(${x * 4}deg)`;
+    }
+
+    function resetCardTilt(card) {
+      card.style.transform = '';
+    }
+
+    // =========================================================================
+    // 6. MODAL DO BLOCO & PARTÍCULAS DE DOPAMINA
+    // =========================================================================
+    function openBlockModal(slug) {
+      activeBlockSlug = slug;
+      const bloco = appState.blocos[slug];
+      if (!bloco) return;
+
+      document.getElementById('modalTitle').textContent = bloco.titulo;
+      const iconWrap = document.getElementById('modalIconWrap');
+      iconWrap.style.backgroundColor = bloco.bgSoft || '#F3F4F6';
+      iconWrap.style.color = bloco.cor;
+      iconWrap.innerHTML = `<i data-lucide="${bloco.icone || 'folder'}" class="w-5 h-5"></i>`;
+
+      renderModalItems(slug);
+      document.getElementById('blockModal').classList.add('active');
+      lucide.createIcons();
+    }
+
+    function closeBlockModal() {
+      document.getElementById('blockModal').classList.remove('active');
+      activeBlockSlug = null;
+    }
+
+    function closeModalOnBackdrop(e) {
+      if (e.target.id === 'blockModal') closeBlockModal();
+    }
+
+    function renderModalItems(slug) {
+      const bloco = appState.blocos[slug];
+      if (!bloco) return;
+
+      const listEl = document.getElementById('modalItemsList');
+      const entries = Object.entries(bloco.itens || {}).sort((a, b) => {
+        if (a[1].concluido !== b[1].concluido) return a[1].concluido ? 1 : -1;
+        return (b[1].criado_em || 0) - (a[1].criado_em || 0);
+      });
+
+      const pendingCount = entries.filter(([, item]) => !item.concluido).length;
+      document.getElementById('modalSubtitle').textContent = `${pendingCount} ${pendingCount === 1 ? 'item pendente' : 'itens pendentes'}`;
+
+      if (entries.length === 0) {
+        listEl.innerHTML = `<p class="text-center text-sm text-[#8C8C87] py-8">Nenhum item neste bloco ainda.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = entries.map(([id, item]) => `
+        <div class="task-item ${item.concluido ? 'completed opacity-65' : ''} flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#FBFBFA] border border-[#EAEAE6] hover:border-gray-300">
+          <button onclick="toggleItemDone('${slug}', '${id}', event)" class="flex items-center gap-3 text-left flex-1">
+            <span style="${item.concluido ? `background-color:${bloco.cor}; border-color:${bloco.cor};` : ''}"
+                  class="w-5 h-5 rounded-full border-2 border-gray-300 flex items-center justify-center shrink-0 transition-colors">
+              ${item.concluido ? '<i data-lucide="check" class="w-3 h-3 text-white"></i>' : ''}
+            </span>
+            <div>
+              <p class="task-text text-sm font-medium text-[#1F1F1D]">${escapeHtml(item.texto_limpo)}</p>
+              ${item.texto_original && item.texto_original.toLowerCase() !== item.texto_limpo.toLowerCase()
+                ? `<span class="text-[11px] text-[#9E9E99]">Original: "${escapeHtml(item.texto_original)}"</span>`
+                : ''}
+            </div>
+          </button>
+
+          <button onclick="deleteItem('${slug}', '${id}')" title="Excluir"
+            class="p-1.5 rounded-lg text-[#9E9E99] hover:text-red-500 hover:bg-red-50 transition">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function toggleItemDone(slug, itemId, event) {
+      const item = appState.blocos[slug]?.itens?.[itemId];
+      if (!item) return;
+      item.concluido = !item.concluido;
+
+      if (item.concluido && event) {
+        const blocoColor = appState.blocos[slug].cor || '#10B981';
+        spawnParticles(event.clientX, event.clientY, blocoColor);
+      }
+
+      saveState();
+    }
+
+    function deleteItem(slug, itemId) {
+      delete appState.blocos[slug].itens[itemId];
+      if (Object.keys(appState.blocos[slug].itens).length === 0) {
+        delete appState.blocos[slug];
+        closeBlockModal();
+      }
+      saveState();
+    }
+
+    function clearCompletedInBlock() {
+      if (!activeBlockSlug) return;
+      const itens = appState.blocos[activeBlockSlug].itens || {};
+      Object.keys(itens).forEach(id => {
+        if (itens[id].concluido) delete itens[id];
+      });
+      if (Object.keys(itens).length === 0) {
+        delete appState.blocos[activeBlockSlug];
+        closeBlockModal();
+      }
+      saveState();
+    }
+
+    // =========================================================================
+    // 7. CAPTURA POR VOZ (WEB SPEECH API)
+    // =========================================================================
+    let recognition = null;
+    let isRecording = false;
+
+    function toggleVoiceCapture() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showToast('Seu navegador não suporta ditado por voz.', '#EF4444');
+        return;
+      }
+
+      const btn = document.getElementById('voiceBtn');
+      const input = document.getElementById('quickInput');
+
+      if (isRecording && recognition) {
+        recognition.stop();
+        return;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = 'pt-BR';
+      recognition.interimResults = true;
+
+      recognition.onstart = () => {
+        isRecording = true;
+        btn.classList.add('recording-pulse');
+        input.placeholder = 'Ouvindo você...';
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = Array.from(event.results)
+          .map(r => r[0].transcript)
+          .join('');
+        input.value = transcript;
+      };
+
+      recognition.onend = () => {
+        isRecording = false;
+        btn.classList.remove('recording-pulse');
+        input.placeholder = 'Ex: Comprar desinfetante, Pagar boleto, Pesquisar...';
+        if (input.value.trim()) {
+          const val = input.value;
+          input.value = '';
+          handleNewNote(val);
+        }
+      };
+
+      recognition.start();
+    }
+
+    // =========================================================================
+    // 8. PARTÍCULAS EM CANVAS, TOAST E EXEMPLOS
+    // =========================================================================
+    function spawnParticles(x, y, color) {
+      const canvas = document.getElementById('particleCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const particles = Array.from({ length: 18 }, () => ({
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 7,
+        vy: (Math.random() - 0.7) * 7,
+        size: Math.random() * 4 + 2,
+        alpha: 1
+      }));
+
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.22; // gravidade leve
+          p.alpha -= 0.03;
+          if (p.alpha > 0) {
+            alive = true;
+            ctx.globalAlpha = p.alpha;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+        if (alive) requestAnimationFrame(animate);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      animate();
+    }
+
+    function showToast(message, accentColor = '#1F1F1D') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'toast-animate flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-[#1F1F1D] text-white text-xs font-medium shadow-xl whitespace-nowrap';
+      el.innerHTML = `<span style="background:${accentColor}" class="w-2 h-2 rounded-full"></span><span>${escapeHtml(message)}</span>`;
+      container.innerHTML = '';
+      container.appendChild(el);
+    }
+
+    function seedExamples() {
+      const samples = [
+        'Comprar desinfetante',
+        'Pagar boleto da calça',
+        'Pesquisar depois sobre Pesquisa Censitária',
+        'Programar webhook da Vercel'
+      ];
+      samples.forEach(s => handleNewNote(s));
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // Config Modal
+    function openConfigModal() {
+      document.getElementById('cfgFirebaseUrl').value = localStorage.getItem('cfg_firebase_url') || '';
+      document.getElementById('cfgVercelUrl').value = localStorage.getItem('cfg_vercel_url') || '';
+      document.getElementById('cfgToken').value = localStorage.getItem('cfg_token') || '';
+      document.getElementById('configModal').classList.add('active');
+    }
+
+    function closeConfigModal() {
+      document.getElementById('configModal').classList.remove('active');
+    }
+
+    function saveCloudConfig() {
+      localStorage.setItem('cfg_firebase_url', document.getElementById('cfgFirebaseUrl').value.trim());
+      localStorage.setItem('cfg_vercel_url', document.getElementById('cfgVercelUrl').value.trim());
+      localStorage.setItem('cfg_token', document.getElementById('cfgToken').value.trim());
+      closeConfigModal();
+      initCloudConnection();
+      showToast('Configurações salvas!', '#10B981');
+    }
+
+    // Inicialização
+    window.addEventListener('DOMContentLoaded', () => {
+      loadLocalState();
+      renderBlocks();
+      initCloudConnection();
+      lucide.createIcons();
+
+      // Foco automático se aberto via atalho (?capture=1) ou desktop
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('capture') === '1' || window.innerWidth > 768) {
+        document.getElementById('quickInput').focus();
+      }
+    });
+  </script>
+</body>
+</html>
