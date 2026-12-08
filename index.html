@@ -123,13 +123,26 @@
       opacity: 1;
     }
 
-    /* Estilos de Arrastar & Agrupar (Estilo Abas Brave) */
+    /* Bloqueia seleção de texto durante interação/arraste */
     .task-item {
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-                  box-shadow 0.22s ease,
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.2s ease,
                   border-color 0.18s ease,
                   background-color 0.18s ease;
       user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .task-item input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .drag-handle {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     .task-item.completed .task-text {
@@ -138,7 +151,7 @@
     }
 
     .task-item.is-dragging {
-      opacity: 0.45;
+      opacity: 0.4;
       transform: scale(0.97);
     }
 
@@ -161,10 +174,16 @@
       position: fixed;
       pointer-events: none;
       z-index: 9999;
-      opacity: 0.94;
-      transform: scale(1.03) rotate(1deg);
-      box-shadow: 0 18px 36px -8px rgba(0, 0, 0, 0.18);
+      opacity: 0.95;
+      transform: scale(1.02) rotate(1deg);
+      box-shadow: 0 18px 36px -8px rgba(0, 0, 0, 0.2);
       transition: none !important;
+    }
+
+    body.dragging-active,
+    body.dragging-active * {
+      user-select: none !important;
+      -webkit-user-select: none !important;
     }
 
     @keyframes toastSlide {
@@ -178,7 +197,6 @@
       animation: toastSlide 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    /* Remove setas do input numérico de valor */
     input[type=number]::-webkit-inner-spin-button,
     input[type=number]::-webkit-outer-spin-button {
       -webkit-appearance: none;
@@ -247,7 +265,7 @@
               type="submit"
               id="submitBtn"
               class="px-3.5 sm:px-4 py-2.5 rounded-xl bg-[#1F1F1D] text-white text-sm font-medium hover:bg-black transition active:scale-95 flex items-center gap-1.5 shadow-xs">
-              <span class="hidden xs:inline sm:inline">Salvar</span>
+              <span>Salvar</span>
               <i data-lucide="arrow-up" class="w-4 h-4"></i>
             </button>
           </div>
@@ -319,7 +337,7 @@
         </div>
       </div>
 
-      <!-- Input direto dentro do bloco (também aceita vírgula e "e") -->
+      <!-- Input direto dentro do bloco -->
       <form id="insideBlockForm" class="px-5 sm:px-6 py-3 bg-[#FBFBFA] border-b border-[#F1F1EE] flex items-center gap-2">
         <input
           id="insideBlockInput"
@@ -334,8 +352,8 @@
       </form>
 
       <!-- Dica de agrupamento por arraste -->
-      <div class="px-5 sm:px-6 py-2 bg-gray-50/70 border-b border-[#F1F1EE] text-[11px] text-[#8C8C87] flex items-center justify-between">
-        <span>Arraste sobre o centro de um item para criar grupo, ou nas bordas para reordenar.</span>
+      <div class="px-5 sm:px-6 py-2 bg-gray-50/70 border-b border-[#F1F1EE] text-[11px] text-[#8C8C87]">
+        Segure o ícone <strong>⋮⋮</strong> à esquerda para arrastar: solte no centro de outro item para agrupar ou nas bordas para reordenar.
       </div>
 
       <!-- Lista de Itens e Grupos do Bloco -->
@@ -524,14 +542,12 @@
     // =========================================================================
     function splitSmartItems(text) {
       const quoted = [];
-      // Protege tudo que está entre aspas duplas ou simples
       const masked = text.replace(/["“”']([^"“”']+)["“”']/g, (_, inner) => {
         const key = `__QUOTE_${quoted.length}__`;
         quoted.push(inner.trim());
         return key;
       });
 
-      // Divide por vírgula, ponto e vírgula, ou conjunção " e "
       const rawParts = masked
         .split(/\s*(?:,|;|\be\b)\s*/i)
         .map(p => p.trim())
@@ -673,7 +689,7 @@
     }
 
     // =========================================================================
-    // 4. CAPTURA DE ANOTAÇÕES (SUPORTA MÚLTIPLOS ITENS)
+    // 4. CAPTURA DE ANOTAÇÕES
     // =========================================================================
     function handleNewNote(rawText) {
       if (!rawText || !rawText.trim()) return;
@@ -877,7 +893,7 @@
     }
 
     // =========================================================================
-    // 7. MODAL DO BLOCO: GRUPOS (BRAVE STYLE), EDIÇÃO, VALOR E ARQUIVADAS
+    // 7. MODAL DO BLOCO: LAYOUT RESPONSIVO SEM QUEBRA DE LETRA + GRUPOS
     // =========================================================================
     let archiveGroupOpen = false;
 
@@ -919,12 +935,14 @@
         <div
           data-item-id="${id}"
           data-group-id="${item.grupo_id || ''}"
-          onpointerdown="initPointerDrag(event, '${slug}', '${id}')"
-          class="task-item ${item.concluido ? 'completed opacity-65' : ''} ${insideGroup ? 'bg-white' : 'bg-[#FBFBFA]'} flex items-center justify-between gap-2 p-3 rounded-2xl border border-[#EAEAE6] hover:border-gray-300 relative">
+          class="task-item ${item.concluido ? 'completed opacity-65' : ''} ${insideGroup ? 'bg-white' : 'bg-[#FBFBFA]'} flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl border border-[#EAEAE6] hover:border-gray-300 relative">
           
-          <!-- Alça de Arraste + Checkbox -->
-          <div class="flex items-center gap-2.5 flex-1 min-w-0">
-            <span class="drag-handle cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 p-0.5 shrink-0" title="Arraste para agrupar ou reordenar">
+          <!-- Linha superior: Alça + Check + Texto completo com largura livre -->
+          <div class="flex items-center gap-2.5 w-full sm:flex-1 min-w-0">
+            <span
+              onpointerdown="initPointerDrag(event, '${slug}', '${id}')"
+              class="drag-handle cursor-grab active:cursor-grabbing text-gray-400 hover:text-gray-600 p-1.5 -ml-1 rounded-lg hover:bg-gray-100 shrink-0"
+              title="Segure e arraste para agrupar ou reordenar">
               <i data-lucide="grip-vertical" class="w-4 h-4"></i>
             </span>
 
@@ -934,7 +952,6 @@
               ${item.concluido ? '<i data-lucide="check" class="w-3 h-3 text-white"></i>' : ''}
             </button>
 
-            <!-- Conteúdo ou Input de Edição -->
             <div class="flex-1 min-w-0">
               ${isEditing ? `
                 <input
@@ -943,11 +960,11 @@
                   value="${escapeHtml(item.texto_limpo)}"
                   onkeydown="handleEditKey(event, '${slug}', '${id}')"
                   onblur="commitEditItem('${slug}', '${id}')"
-                  class="w-full text-sm font-medium text-[#1F1F1D] bg-indigo-50/70 px-2 py-1 rounded-lg border border-indigo-300 focus:outline-none"
+                  class="w-full text-sm font-medium text-[#1F1F1D] bg-indigo-50/70 px-2.5 py-1 rounded-lg border border-indigo-300 focus:outline-none"
                 />
               ` : `
-                <div onclick="startEditItem('${id}')" class="cursor-text group/text">
-                  <p class="task-text text-sm font-medium text-[#1F1F1D] break-words leading-snug">
+                <div onclick="startEditItem('${id}')" class="cursor-text">
+                  <p class="task-text text-sm font-medium text-[#1F1F1D] leading-snug">
                     ${escapeHtml(item.texto_limpo)}
                   </p>
                 </div>
@@ -955,10 +972,10 @@
             </div>
           </div>
 
-          <!-- Campo de Valor (Compras/Pagamentos) + Ações -->
-          <div class="flex items-center gap-1 shrink-0">
+          <!-- Linha inferior no mobile / direita no desktop: Valor + Botões -->
+          <div class="flex items-center justify-end gap-1 pl-8 sm:pl-0 shrink-0">
             ${showPrice ? `
-              <div class="flex items-center bg-white border border-[#EAEAE6] focus-within:border-emerald-400 rounded-xl px-2 py-1 w-22 sm:w-24">
+              <div class="flex items-center bg-white border border-[#EAEAE6] focus-within:border-emerald-400 rounded-xl px-2.5 py-1 w-24 mr-auto sm:mr-1">
                 <span class="text-[11px] text-[#8C8C87] mr-1">R$</span>
                 <input
                   type="text"
@@ -1012,7 +1029,6 @@
       const pendingCount = activeEntries.filter(([, item]) => !item.concluido).length;
       document.getElementById('modalSubtitle').textContent = `${pendingCount} ${pendingCount === 1 ? 'item pendente' : 'itens pendentes'}`;
 
-      // Soma total do bloco (apenas ativos)
       const totalBadge = document.getElementById('modalTotalValueBadge');
       if (isMonetaryBlock(slug)) {
         const blockSum = activeEntries.reduce((acc, [, it]) => acc + (Number(it.valor) || 0), 0);
@@ -1027,7 +1043,6 @@
         return;
       }
 
-      // Agrupa itens mantendo a ordem de aparição
       const renderedGroups = new Set();
       let htmlParts = [];
 
@@ -1046,8 +1061,7 @@
 
           htmlParts.push(`
             <div data-group-container="${gId}" class="rounded-2xl border-2 border-indigo-200/80 bg-indigo-50/35 p-2.5 transition-all">
-              <!-- Cabeçalho do Grupo (Estilo Aba Agrupada) -->
-              <div class="flex items-center justify-between gap-2 px-2 py-1.5">
+              <div class="flex items-center justify-between gap-2 px-1.5 py-1">
                 <div class="flex items-center gap-2 flex-1 min-w-0">
                   <button type="button" onclick="toggleGroupOpen('${slug}', '${gId}')"
                     class="p-1 rounded-lg bg-indigo-100 text-indigo-700 hover:bg-indigo-200 transition shrink-0">
@@ -1089,7 +1103,6 @@
                 </div>
               </div>
 
-              <!-- Itens internos quando o grupo está aberto -->
               ${isOpen ? `
                 <div class="mt-2 space-y-2 pl-2 border-l-2 border-indigo-200">
                   ${groupMembers.map(([mId, mItem]) => renderItemRowHTML(slug, mId, mItem, bloco, true)).join('')}
@@ -1098,12 +1111,10 @@
             </div>
           `);
         } else {
-          // Item avulso
           htmlParts.push(renderItemRowHTML(slug, id, item, bloco, false));
         }
       });
 
-      // Grupo automático "Arquivadas" no final do bloco
       if (archivedEntries.length > 0) {
         htmlParts.push(`
           <div class="mt-5 pt-3 border-t border-[#EAEAE6]">
@@ -1218,7 +1229,6 @@
       const oldGroupId = item.grupo_id;
       item.grupo_id = null;
 
-      // Se restar apenas 1 item no grupo, dissolve o grupo automaticamente
       const remainingInGroup = Object.values(bloco.itens).filter(i => i.grupo_id === oldGroupId);
       if (remainingInGroup.length <= 1) {
         remainingInGroup.forEach(i => i.grupo_id = null);
@@ -1300,7 +1310,6 @@
         }
       });
 
-      // Limpa grupos vazios ou com 1 único item
       if (bloco.grupos) {
         Object.keys(bloco.grupos).forEach(gId => {
           const members = Object.values(itens).filter(i => i.grupo_id === gId);
@@ -1325,22 +1334,23 @@
     }
 
     // =========================================================================
-    // 9. MOTOR DE DRAG & DROP + AGRUPAMENTO MAGNÉTICO (ESTILO BRAVE TABS)
+    // 9. MOTOR DE DRAG & DROP PELA ALÇA (SEM SELEÇÃO DE TEXTO)
     // =========================================================================
-    let dragState = null;
-
     function initPointerDrag(e, slug, itemId) {
-      // Não inicia arraste se clicou em botões ou inputs
-      if (e.target.closest('button, input')) return;
+      e.preventDefault();
+      e.stopPropagation();
       if (editingItemId || editingGroupId) return;
 
-      const sourceEl = e.currentTarget;
+      const handleEl = e.currentTarget;
+      const sourceEl = handleEl.closest('.task-item');
+      if (!sourceEl) return;
+
       const startX = e.clientX;
       const startY = e.clientY;
       let started = false;
       let ghostEl = null;
       let currentTarget = null;
-      let currentAction = null; // 'merge' | 'before' | 'after'
+      let currentAction = null;
 
       function clearDropHighlights() {
         document.querySelectorAll('.drop-target-merge, .drop-target-before, .drop-target-after').forEach(el => {
@@ -1349,13 +1359,16 @@
       }
 
       function onMove(ev) {
+        ev.preventDefault();
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
 
         if (!started) {
-          if (Math.hypot(dx, dy) < 8) return;
+          if (Math.hypot(dx, dy) < 5) return;
           started = true;
+          document.body.classList.add('dragging-active');
           sourceEl.classList.add('is-dragging');
+          window.getSelection()?.removeAllRanges();
 
           const rect = sourceEl.getBoundingClientRect();
           ghostEl = sourceEl.cloneNode(true);
@@ -1376,7 +1389,6 @@
         currentTarget = null;
         currentAction = null;
 
-        // Detecta qual item está sob o ponteiro
         const elementsBelow = document.elementsFromPoint(ev.clientX, ev.clientY);
         const targetCard = elementsBelow.find(el =>
           el.classList && el.classList.contains('task-item') && el.dataset.itemId !== itemId
@@ -1387,7 +1399,6 @@
           const relY = (ev.clientY - tRect.top) / tRect.height;
           currentTarget = targetCard.dataset.itemId;
 
-          // Zona central (25% a 75%) = Agrupar (Brave Tabs style)
           if (relY >= 0.25 && relY <= 0.75) {
             currentAction = 'merge';
             targetCard.classList.add('drop-target-merge');
@@ -1404,6 +1415,8 @@
       function onUp() {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        document.body.classList.remove('dragging-active');
 
         if (!started) return;
 
@@ -1416,8 +1429,9 @@
         }
       }
 
-      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointermove', onMove, { passive: false });
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     }
 
     function applyDragDropAction(slug, sourceId, targetId, action) {
@@ -1429,7 +1443,6 @@
       const targetItem = bloco.itens[targetId];
 
       if (action === 'merge') {
-        // Se o alvo já pertence a um grupo, adiciona o item arrastado ao mesmo grupo
         let groupId = targetItem.grupo_id;
         if (!groupId) {
           groupId = 'grp_' + Date.now();
@@ -1444,18 +1457,15 @@
         bloco.grupos[groupId].aberto = true;
         showToast('Anotações agrupadas!', '#6366F1');
       } else {
-        // Reordenar antes ou depois do item alvo
         sourceItem.grupo_id = targetItem.grupo_id || null;
         sourceItem.ordem = action === 'before'
           ? (targetItem.ordem ?? 0) - 0.5
           : (targetItem.ordem ?? 0) + 0.5;
       }
 
-      // Normaliza índices de ordem
       const sorted = Object.entries(bloco.itens).sort((a, b) => (a[1].ordem ?? 0) - (b[1].ordem ?? 0));
       sorted.forEach(([, it], i) => { it.ordem = i; });
 
-      // Limpa grupos que ficaram com <= 1 membro
       Object.keys(bloco.grupos).forEach(gId => {
         const members = Object.values(bloco.itens).filter(i => i.grupo_id === gId);
         if (members.length <= 1) {
