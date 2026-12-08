@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#FBFBFA" />
-  <title>Mente Leve — Captura Rápida</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="TDAPP" />
+  <title>TDAPP — Captura Rápida</title>
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -15,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
 
-  <!-- Firebase Compat SDK (Pronto para ativar na etapa de configuração) -->
+  <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-database-compat.js"></script>
 
@@ -45,7 +47,6 @@
       font-family: 'Plus Jakarta Sans', sans-serif;
     }
 
-    /* Animação de entrada escalonada dos cards */
     @keyframes cardPopIn {
       0% {
         opacity: 0;
@@ -74,7 +75,6 @@
       transform: scale(0.98);
     }
 
-    /* Pulso do microfone */
     @keyframes pulseRing {
       0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
       70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
@@ -87,7 +87,6 @@
       color: #DC2626 !important;
     }
 
-    /* Modal Backdrop e Expansão */
     .modal-backdrop {
       opacity: 0;
       pointer-events: none;
@@ -113,7 +112,6 @@
       opacity: 1;
     }
 
-    /* Check animado estilo iOS */
     .task-item {
       transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -123,7 +121,6 @@
       color: #9CA3AF;
     }
 
-    /* Toast de feedback */
     @keyframes toastSlide {
       0% { opacity: 0; transform: translate(-50%, 16px) scale(0.95); }
       15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
@@ -135,7 +132,6 @@
       animation: toastSlide 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    /* Scrollbar discreta */
     ::-webkit-scrollbar { width: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #E2E2DE; border-radius: 99px; }
@@ -143,7 +139,7 @@
 </head>
 <body class="antialiased selection:bg-indigo-100 selection:text-indigo-900">
 
-  <!-- Canvas invisível para partículas de dopamina ao concluir tarefas -->
+  <!-- Canvas invisível para partículas ao concluir tarefas -->
   <canvas id="particleCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
 
   <!-- Container Principal -->
@@ -153,12 +149,15 @@
     <header class="flex items-center justify-between mb-7">
       <div>
         <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span id="syncStatus" class="text-xs font-medium text-[#6E6E6A] tracking-wide uppercase">Modo Local Ativo</span>
+          <span id="syncDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="syncStatus" class="text-xs font-medium text-[#6E6E6A] tracking-wide uppercase">Conectando...</span>
         </div>
-        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#1F1F1D] mt-1">
-          Esvazie a mente
-        </h1>
+        <div class="flex items-baseline gap-2.5 mt-1">
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#1F1F1D]">
+            TDAPP
+          </h1>
+          <span class="text-xs sm:text-sm text-[#8C8C87] font-medium">Esvazie a mente</span>
+        </div>
       </div>
 
       <button onclick="openConfigModal()" title="Conexão Firebase & Vercel"
@@ -223,9 +222,7 @@
       </div>
 
       <!-- Grid Responsivo -->
-      <div id="blocksGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <!-- Cards renderizados via JS -->
-      </div>
+      <div id="blocksGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
 
       <!-- Estado Vazio -->
       <div id="emptyState" class="hidden text-center py-16 px-6 bg-white/60 rounded-3xl border border-dashed border-[#E2E2DE]">
@@ -244,7 +241,6 @@
   <div id="blockModal" class="modal-backdrop fixed inset-0 z-40 bg-black/25 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="closeModalOnBackdrop(event)">
     <div class="modal-panel w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border border-[#EAEAE6] shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
       
-      <!-- Faixa superior colorida do bloco -->
       <div id="modalHeaderBar" class="px-6 pt-6 pb-4 border-b border-[#F1F1EE] flex items-center justify-between">
         <div class="flex items-center gap-3">
           <div id="modalIconWrap" class="w-10 h-10 rounded-2xl flex items-center justify-center">
@@ -282,9 +278,7 @@
       </form>
 
       <!-- Lista de Itens do Bloco -->
-      <div id="modalItemsList" class="p-4 sm:p-6 overflow-y-auto space-y-2.5 flex-1">
-        <!-- Itens renderizados via JS -->
-      </div>
+      <div id="modalItemsList" class="p-4 sm:p-6 overflow-y-auto space-y-2.5 flex-1"></div>
     </div>
   </div>
 
@@ -292,34 +286,37 @@
   <div id="configModal" class="modal-backdrop fixed inset-0 z-40 bg-black/25 flex items-center justify-center p-4" onclick="if(event.target===this) closeConfigModal()">
     <div class="modal-panel w-full max-w-md bg-white rounded-3xl border border-[#EAEAE6] shadow-2xl p-6">
       <div class="flex items-center justify-between mb-4">
-        <h3 class="text-lg font-bold text-[#1F1F1D]">Sincronização & API</h3>
+        <h3 class="text-lg font-bold text-[#1F1F1D]">Sincronização & API — TDAPP</h3>
         <button onclick="closeConfigModal()" class="p-1.5 rounded-xl text-[#6E6E6A] hover:bg-gray-100">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
       <p class="text-xs text-[#6E6E6A] mb-4 leading-relaxed">
-        Cole abaixo a URL do seu Realtime Database do Firebase e o endpoint da Vercel para unificar com o Atalho do iPhone.
+        As URLs padrão do TDAPP já estão configuradas abaixo. Altere apenas se mudar de servidor.
       </p>
       <div class="space-y-3">
         <div>
           <label class="block text-xs font-medium text-[#1F1F1D] mb-1">Firebase Database URL</label>
-          <input id="cfgFirebaseUrl" type="url" placeholder="https://seu-projeto-default-rtdb.firebaseio.com"
+          <input id="cfgFirebaseUrl" type="url"
             class="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAE6] text-sm focus:outline-none focus:border-gray-400" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-[#1F1F1D] mb-1">Endpoint Vercel (Opcional agora)</label>
-          <input id="cfgVercelUrl" type="url" placeholder="https://seu-app.vercel.app/api/anotar"
+          <label class="block text-xs font-medium text-[#1F1F1D] mb-1">Endpoint Vercel</label>
+          <input id="cfgVercelUrl" type="url"
             class="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAE6] text-sm focus:outline-none focus:border-gray-400" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-[#1F1F1D] mb-1">Token Pessoal</label>
-          <input id="cfgToken" type="password" placeholder="Seu token secreto"
+          <label class="block text-xs font-medium text-[#1F1F1D] mb-1">Token Pessoal (Opcional no navegador)</label>
+          <input id="cfgToken" type="password" placeholder="Mesmo token do Atalho/Vercel"
             class="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAE6] text-sm focus:outline-none focus:border-gray-400" />
         </div>
       </div>
-      <div class="flex justify-end gap-2 mt-6">
-        <button onclick="closeConfigModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-[#6E6E6A] hover:bg-gray-100">Cancelar</button>
-        <button onclick="saveCloudConfig()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#1F1F1D] text-white hover:bg-black">Salvar e Conectar</button>
+      <div class="flex justify-between items-center mt-6">
+        <button onclick="resetDefaultConfig()" class="text-xs text-[#6E6E6A] underline hover:text-[#1F1F1D]">Restaurar padrão</button>
+        <div class="flex gap-2">
+          <button onclick="closeConfigModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-[#6E6E6A] hover:bg-gray-100">Cancelar</button>
+          <button onclick="saveCloudConfig()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#1F1F1D] text-white hover:bg-black">Salvar e Conectar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -329,6 +326,24 @@
 
   <script>
     // =========================================================================
+    // 0. CONFIGURAÇÕES PADRÃO FIXAS DO TDAPP
+    // =========================================================================
+    const DEFAULT_FIREBASE_URL = 'https://tdapp-f50a9-default-rtdb.firebaseio.com';
+    const DEFAULT_VERCEL_URL = 'https://tdapp-phi.vercel.app/api/anotar';
+
+    function getCloudConfig() {
+      const savedFb = (localStorage.getItem('cfg_firebase_url') || '').trim();
+      const savedVercel = (localStorage.getItem('cfg_vercel_url') || '').trim();
+      const savedToken = (localStorage.getItem('cfg_token') || '').trim();
+
+      return {
+        firebaseUrl: (savedFb || DEFAULT_FIREBASE_URL).replace(/\/$/, ''),
+        vercelUrl: (savedVercel || DEFAULT_VERCEL_URL).replace(/\/$/, ''),
+        token: savedToken
+      };
+    }
+
+    // =========================================================================
     // 1. DICIONÁRIO DE VERBOS -> BLOCOS E PALETA PASTEL ANTI-FADIGA
     // =========================================================================
     const VERB_RULES = [
@@ -336,7 +351,7 @@
         verbs: ['comprar', 'adquirir', 'encomendar', 'pedir', 'mercado', 'farmacia', 'farmácia'],
         slug: 'compras',
         titulo: 'Compras',
-        cor: '#10B981', // Esmeralda
+        cor: '#10B981',
         bgSoft: '#ECFDF5',
         borderSoft: '#A7F3D0',
         icone: 'shopping-bag'
@@ -345,7 +360,7 @@
         verbs: ['pagar', 'transferir', 'pix', 'quitar', 'cobrar', 'fatura', 'boleto', 'depositar'],
         slug: 'pagamentos',
         titulo: 'Pagamentos',
-        cor: '#F59E0B', // Âmbar
+        cor: '#F59E0B',
         bgSoft: '#FFFBEB',
         borderSoft: '#FDE68A',
         icone: 'credit-card'
@@ -354,7 +369,7 @@
         verbs: ['pesquisar', 'estudar', 'ler', 'buscar', 'investigar', 'aprender', 'revisar', 'ver'],
         slug: 'pesquisas',
         titulo: 'Pesquisas',
-        cor: '#3B82F6', // Azul calmo
+        cor: '#3B82F6',
         bgSoft: '#EFF6FF',
         borderSoft: '#BFDBFE',
         icone: 'search'
@@ -363,7 +378,7 @@
         verbs: ['programar', 'codar', 'desenvolver', 'criar', 'deployar', 'configurar', 'integrar', 'debugar', 'corrigir'],
         slug: 'programacoes',
         titulo: 'Programações',
-        cor: '#8B5CF6', // Violeta suave
+        cor: '#8B5CF6',
         bgSoft: '#F5F3FF',
         borderSoft: '#DDD6FE',
         icone: 'code-2'
@@ -372,7 +387,7 @@
         verbs: ['ligar', 'mandar', 'enviar', 'responder', 'falar', 'avisar', 'chamar', 'marcar', 'agendar'],
         slug: 'contatos',
         titulo: 'Contatos & Mensagens',
-        cor: '#EC4899', // Rosa suave
+        cor: '#EC4899',
         bgSoft: '#FDF2F8',
         borderSoft: '#FBCFE8',
         icone: 'message-circle'
@@ -381,7 +396,7 @@
         verbs: ['consertar', 'arrumar', 'limpar', 'organizar', 'lavar', 'trocar', 'instalar'],
         slug: 'casa-manutencao',
         titulo: 'Manutenção & Casa',
-        cor: '#14B8A6', // Teal
+        cor: '#14B8A6',
         bgSoft: '#F0FDFA',
         borderSoft: '#99F6E4',
         icone: 'wrench'
@@ -406,15 +421,12 @@
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-z]/g, '');
 
-      // Procura regra correspondente
       const matchedRule = VERB_RULES.find(rule => rule.verbs.includes(firstWordNorm));
 
       if (matchedRule) {
-        // Remove o verbo inicial e conectivos soltos ("depois sobre", "o", "a", "um", "uma")
         let remainder = words.slice(1).join(' ');
         remainder = remainder.replace(/^(depois\s+sobre|sobre|depois|o|a|os|as|um|uma|para)\s+/i, '').trim();
         
-        // Se sobrou texto, capitaliza a primeira letra; senão mantém o original
         const itemLimpo = remainder.length > 1
           ? remainder.charAt(0).toUpperCase() + remainder.slice(1)
           : cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
@@ -431,7 +443,6 @@
         };
       }
 
-      // Se começar com um verbo no infinitivo não mapeado (-ar, -er, -ir), cria bloco dinâmico!
       if (firstWordNorm.length > 3 && /(ar|er|ir)$/.test(firstWordNorm) && words.length > 1) {
         const verbTitle = words[0].charAt(0).toUpperCase() + words[0].slice(1).toLowerCase();
         const palette = FALLBACK_COLORS[firstWordNorm.length % FALLBACK_COLORS.length];
@@ -448,7 +459,6 @@
         };
       }
 
-      // Bloco Geral ("Notas Rápidas")
       return {
         slug: 'notas-rapidas',
         titulo: 'Notas Rápidas',
@@ -462,15 +472,16 @@
     }
 
     // =========================================================================
-    // 3. ESTADO E PERSISTÊNCIA (LOCALSTORAGE + SINCRONIZAÇÃO FIREBASE)
+    // 3. ESTADO E PERSISTÊNCIA (FIREBASE EM TEMPO REAL + CACHE LOCAL)
     // =========================================================================
     let appState = { blocos: {} };
     let activeBlockSlug = null;
     let dbRef = null;
+    let cloudInitialSyncDone = false;
 
     function loadLocalState() {
       try {
-        const saved = localStorage.getItem('mente_leve_data_v1');
+        const saved = localStorage.getItem('tdapp_data_v1');
         if (saved) appState = JSON.parse(saved);
       } catch (e) {
         console.error(e);
@@ -478,8 +489,8 @@
     }
 
     function saveState() {
-      localStorage.setItem('mente_leve_data_v1', JSON.stringify(appState));
-      if (dbRef) {
+      localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
+      if (dbRef && cloudInitialSyncDone) {
         dbRef.set(appState.blocos).catch(err => console.error('Erro Firebase:', err));
       }
       renderBlocks();
@@ -487,63 +498,49 @@
     }
 
     function initCloudConnection() {
-      const fbUrl = localStorage.getItem('cfg_firebase_url');
+      const { firebaseUrl } = getCloudConfig();
       const statusEl = document.getElementById('syncStatus');
+      const dotEl = document.getElementById('syncDot');
 
-      if (fbUrl) {
-        try {
-          if (!firebase.apps.length) {
-            firebase.initializeApp({ databaseURL: fbUrl });
-          }
-          dbRef = firebase.database().ref('blocos');
-          dbRef.on('value', (snapshot) => {
-            const val = snapshot.val();
-            appState.blocos = val || {};
-            localStorage.setItem('mente_leve_data_v1', JSON.stringify(appState));
-            renderBlocks();
-            if (activeBlockSlug) renderModalItems(activeBlockSlug);
-          });
-          statusEl.textContent = 'Nuvem Sincronizada';
-        } catch (e) {
-          statusEl.textContent = 'Erro na URL Firebase';
-        }
-      } else {
+      if (!firebaseUrl) {
         statusEl.textContent = 'Modo Local Ativo';
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-gray-400';
+        return;
+      }
+
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp({ databaseURL: firebaseUrl });
+        }
+        dbRef = firebase.database().ref('blocos');
+        dbRef.on('value', (snapshot) => {
+          cloudInitialSyncDone = true;
+          const val = snapshot.val();
+          appState.blocos = val || {};
+          localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
+          renderBlocks();
+          if (activeBlockSlug) renderModalItems(activeBlockSlug);
+
+          statusEl.textContent = 'Nuvem Sincronizada';
+          dotEl.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
+        }, (err) => {
+          console.error('Erro de leitura Firebase:', err);
+          statusEl.textContent = 'Erro de Permissão';
+          dotEl.className = 'w-2.5 h-2.5 rounded-full bg-red-500';
+        });
+      } catch (e) {
+        console.error(e);
+        statusEl.textContent = 'Erro na URL Firebase';
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-red-500';
       }
     }
 
     // =========================================================================
-    // 4. CAPTURA DE ANOTAÇÕES (LOCAL OU VIA API VERCEL)
+    // 4. CAPTURA DE ANOTAÇÕES (GRAVAÇÃO DIRETA NO FIREBASE + TRIAGEM INSTANTÂNEA)
     // =========================================================================
-    async function handleNewNote(rawText) {
+    function handleNewNote(rawText) {
       if (!rawText || !rawText.trim()) return;
 
-      const vercelUrl = localStorage.getItem('cfg_vercel_url');
-      const token = localStorage.getItem('cfg_token');
-
-      // Se a API da Vercel estiver configurada, envia para a IA classificar na nuvem
-      if (vercelUrl && dbRef) {
-        try {
-          showToast('Organizando pensamento...', '#1F1F1D');
-          const res = await fetch(vercelUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token || ''}`
-            },
-            body: JSON.stringify({ texto: rawText })
-          });
-          const data = await res.json();
-          if (data.ok) {
-            showToast(`Salvo em ${data.bloco} ✨`, data.cor || '#10B981');
-            return;
-          }
-        } catch (err) {
-          console.warn('Fallback para triagem local:', err);
-        }
-      }
-
-      // Triagem instantânea local (0ms de latência)
       const parsed = classifyThought(rawText);
       const itemId = 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
 
@@ -566,7 +563,21 @@
         criado_em: Date.now()
       };
 
-      saveState();
+      // Grava diretamente no nó específico para evitar conflito com notas vindas do iPhone
+      localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
+      if (dbRef) {
+        dbRef.child(parsed.slug).update({
+          titulo: appState.blocos[parsed.slug].titulo,
+          cor: appState.blocos[parsed.slug].cor,
+          bgSoft: appState.blocos[parsed.slug].bgSoft,
+          borderSoft: appState.blocos[parsed.slug].borderSoft,
+          icone: appState.blocos[parsed.slug].icone
+        });
+        dbRef.child(`${parsed.slug}/itens/${itemId}`).set(appState.blocos[parsed.slug].itens[itemId]);
+      }
+
+      renderBlocks();
+      if (activeBlockSlug) renderModalItems(activeBlockSlug);
       showToast(`Guardado em ${parsed.titulo}`, parsed.cor);
     }
 
@@ -578,7 +589,6 @@
       handleNewNote(val);
     });
 
-    // Adicionar item direto dentro do modal de um bloco
     document.getElementById('insideBlockForm').addEventListener('submit', (e) => {
       e.preventDefault();
       if (!activeBlockSlug) return;
@@ -586,16 +596,24 @@
       const val = input.value.trim();
       if (!val) return;
 
-      const itemId = 'item_' + Date.now();
-      appState.blocos[activeBlockSlug].itens = appState.blocos[activeBlockSlug].itens || {};
-      appState.blocos[activeBlockSlug].itens[itemId] = {
+      const itemId = 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      const itemData = {
         texto_limpo: val.charAt(0).toUpperCase() + val.slice(1),
         texto_original: val,
         concluido: false,
         criado_em: Date.now()
       };
+
+      appState.blocos[activeBlockSlug].itens = appState.blocos[activeBlockSlug].itens || {};
+      appState.blocos[activeBlockSlug].itens[itemId] = itemData;
       input.value = '';
-      saveState();
+
+      localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
+      if (dbRef) {
+        dbRef.child(`${activeBlockSlug}/itens/${itemId}`).set(itemData);
+      }
+      renderBlocks();
+      renderModalItems(activeBlockSlug);
     });
 
     // =========================================================================
@@ -629,7 +647,6 @@
         const pendingArr = itensArr.filter(i => !i.concluido);
         totalPending += pendingArr.length;
 
-        // Preview discreto dos 2 primeiros itens pendentes
         const previewText = pendingArr.length > 0
           ? pendingArr.slice(0, 2).map(i => i.texto_limpo).join(' • ')
           : 'Tudo concluído por aqui';
@@ -642,7 +659,6 @@
             style="animation-delay: ${index * 45}ms; border-color: ${bloco.borderSoft || '#EAEAE6'};"
             class="block-card cursor-pointer bg-white rounded-2xl p-5 border flex flex-col justify-between min-h-[124px] relative overflow-hidden group">
             
-            <!-- Faixa sutil lateral -->
             <div style="background-color: ${bloco.cor};" class="absolute left-0 top-0 bottom-0 w-1.5 opacity-85"></div>
 
             <div class="flex items-start justify-between pl-2">
@@ -652,7 +668,7 @@
                   <i data-lucide="${bloco.icone || 'folder'}" class="w-5 h-5"></i>
                 </div>
                 <div>
-                  <h3 class="font-bold text-base text-[#1F1F1D] leading-tight">${bloco.titulo}</h3>
+                  <h3 class="font-bold text-base text-[#1F1F1D] leading-tight">${escapeHtml(bloco.titulo)}</h3>
                   <span class="text-xs text-[#6E6E6A]">
                     ${pendingArr.length} ${pendingArr.length === 1 ? 'pendente' : 'pendentes'}
                   </span>
@@ -676,7 +692,6 @@
       lucide.createIcons();
     }
 
-    // Efeito sutil de inclinação física ao passar o mouse
     function handleCardTilt(e, card) {
       const rect = card.getBoundingClientRect();
       const x = (e.clientX - rect.left) / rect.width - 0.5;
@@ -769,29 +784,47 @@
         spawnParticles(event.clientX, event.clientY, blocoColor);
       }
 
-      saveState();
+      localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
+      if (dbRef) {
+        dbRef.child(`${slug}/itens/${itemId}/concluido`).set(item.concluido);
+      }
+      renderBlocks();
+      if (activeBlockSlug) renderModalItems(activeBlockSlug);
     }
 
     function deleteItem(slug, itemId) {
       delete appState.blocos[slug].itens[itemId];
-      if (Object.keys(appState.blocos[slug].itens).length === 0) {
+      const remaining = Object.keys(appState.blocos[slug].itens).length;
+      if (remaining === 0) {
         delete appState.blocos[slug];
         closeBlockModal();
+        if (dbRef) dbRef.child(slug).remove();
+      } else {
+        if (dbRef) dbRef.child(`${slug}/itens/${itemId}`).remove();
       }
-      saveState();
+      localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
+      renderBlocks();
+      if (activeBlockSlug) renderModalItems(activeBlockSlug);
     }
 
     function clearCompletedInBlock() {
       if (!activeBlockSlug) return;
-      const itens = appState.blocos[activeBlockSlug].itens || {};
+      const slug = activeBlockSlug;
+      const itens = appState.blocos[slug].itens || {};
       Object.keys(itens).forEach(id => {
-        if (itens[id].concluido) delete itens[id];
+        if (itens[id].concluido) {
+          delete itens[id];
+          if (dbRef) dbRef.child(`${slug}/itens/${id}`).remove();
+        }
       });
       if (Object.keys(itens).length === 0) {
-        delete appState.blocos[activeBlockSlug];
+        delete appState.blocos[slug];
         closeBlockModal();
+        if (dbRef) dbRef.child(slug).remove();
       }
-      saveState();
+      localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
+      renderBlocks();
+      if (activeBlockSlug) renderModalItems(activeBlockSlug);
     }
 
     // =========================================================================
@@ -870,7 +903,7 @@
         particles.forEach(p => {
           p.x += p.vx;
           p.y += p.vy;
-          p.vy += 0.22; // gravidade leve
+          p.vy += 0.22;
           p.alpha -= 0.03;
           if (p.alpha > 0) {
             alive = true;
@@ -912,11 +945,11 @@
       }[m]));
     }
 
-    // Config Modal
     function openConfigModal() {
-      document.getElementById('cfgFirebaseUrl').value = localStorage.getItem('cfg_firebase_url') || '';
-      document.getElementById('cfgVercelUrl').value = localStorage.getItem('cfg_vercel_url') || '';
-      document.getElementById('cfgToken').value = localStorage.getItem('cfg_token') || '';
+      const cfg = getCloudConfig();
+      document.getElementById('cfgFirebaseUrl').value = cfg.firebaseUrl;
+      document.getElementById('cfgVercelUrl').value = cfg.vercelUrl;
+      document.getElementById('cfgToken').value = cfg.token;
       document.getElementById('configModal').classList.add('active');
     }
 
@@ -933,14 +966,21 @@
       showToast('Configurações salvas!', '#10B981');
     }
 
-    // Inicialização
+    function resetDefaultConfig() {
+      localStorage.removeItem('cfg_firebase_url');
+      localStorage.removeItem('cfg_vercel_url');
+      localStorage.removeItem('cfg_token');
+      openConfigModal();
+      initCloudConnection();
+      showToast('Padrões restaurados!', '#10B981');
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       loadLocalState();
       renderBlocks();
       initCloudConnection();
       lucide.createIcons();
 
-      // Foco automático se aberto via atalho (?capture=1) ou desktop
       const params = new URLSearchParams(window.location.search);
       if (params.get('capture') === '1' || window.innerWidth > 768) {
         document.getElementById('quickInput').focus();
