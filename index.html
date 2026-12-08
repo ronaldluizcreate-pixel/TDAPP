@@ -2,10 +2,13 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#FBFBFA" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="TDAPP" />
+  <link rel="manifest" href="./manifest.json" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" sizes="180x180" href="" />
   <title>TDAPP — Captura Rápida</title>
   
   <!-- Tailwind CSS -->
@@ -35,12 +38,25 @@
       box-sizing: border-box;
     }
 
-    body {
+    html, body {
       background-color: var(--bg-canvas);
       color: var(--text-primary);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       overflow-x: hidden;
-      min-height: 100vh;
+      min-height: 100dvh;
+      overscroll-behavior-y: none;
+    }
+
+    /* Respeita notch / Ilha Dinâmica e barra inferior do iPhone */
+    .safe-container {
+      padding-top: max(1.75rem, calc(env(safe-area-inset-top) + 0.75rem));
+      padding-bottom: max(5rem, calc(env(safe-area-inset-bottom) + 2rem));
+      padding-left: max(1rem, env(safe-area-inset-left));
+      padding-right: max(1rem, env(safe-area-inset-right));
+    }
+
+    .safe-modal-bottom {
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
     }
 
     h1, h2, h3, .font-display {
@@ -66,13 +82,15 @@
       will-change: transform;
     }
 
-    .block-card:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.06);
+    @media (hover: hover) {
+      .block-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.06);
+      }
     }
 
     .block-card:active {
-      transform: scale(0.98);
+      transform: scale(0.97);
     }
 
     @keyframes pulseRing {
@@ -101,7 +119,7 @@
     }
 
     .modal-panel {
-      transform: translateY(20px) scale(0.96);
+      transform: translateY(24px) scale(0.97);
       opacity: 0;
       transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1),
                   opacity 0.25s ease;
@@ -142,15 +160,15 @@
   <!-- Canvas invisível para partículas ao concluir tarefas -->
   <canvas id="particleCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
 
-  <!-- Container Principal -->
-  <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-24">
+  <!-- Container Principal Responsivo -->
+  <div class="max-w-3xl mx-auto safe-container sm:px-6">
     
     <!-- Cabeçalho Minimalista -->
-    <header class="flex items-center justify-between mb-7">
+    <header class="flex items-center justify-between mb-6 sm:mb-7">
       <div>
         <div class="flex items-center gap-2">
           <span id="syncDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
-          <span id="syncStatus" class="text-xs font-medium text-[#6E6E6A] tracking-wide uppercase">Conectando...</span>
+          <span id="syncStatus" class="text-[11px] sm:text-xs font-medium text-[#6E6E6A] tracking-wide uppercase">Conectando...</span>
         </div>
         <div class="flex items-baseline gap-2.5 mt-1">
           <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#1F1F1D]">
@@ -161,26 +179,27 @@
       </div>
 
       <button onclick="openConfigModal()" title="Conexão Firebase & Vercel"
-        class="p-2.5 rounded-xl bg-white border border-[#EAEAE6] text-[#6E6E6A] hover:text-[#1F1F1D] hover:border-gray-300 transition shadow-xs">
+        class="p-2.5 rounded-xl bg-white border border-[#EAEAE6] text-[#6E6E6A] hover:text-[#1F1F1D] hover:border-gray-300 transition active:scale-95 shadow-xs">
         <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
       </button>
     </header>
 
     <!-- Caixa de Captura Ultrarrápida -->
-    <section class="relative mb-9">
+    <section class="relative mb-8 sm:mb-9">
       <form id="captureForm" class="relative group">
-        <div class="flex items-center bg-white rounded-2xl border border-[#EAEAE6] shadow-[0_8px_30px_rgb(0,0,0,0.04)] focus-within:border-gray-400 focus-within:shadow-[0_12px_36px_rgb(0,0,0,0.07)] transition-all duration-300 px-4 py-3 sm:py-3.5">
-          <i data-lucide="sparkles" class="w-5 h-5 text-amber-500 mr-3 shrink-0 transition-transform duration-300 group-focus-within:rotate-12"></i>
+        <div class="flex items-center bg-white rounded-2xl border border-[#EAEAE6] shadow-[0_8px_30px_rgb(0,0,0,0.04)] focus-within:border-gray-400 focus-within:shadow-[0_12px_36px_rgb(0,0,0,0.07)] transition-all duration-300 px-3.5 sm:px-4 py-2.5 sm:py-3.5">
+          <i data-lucide="sparkles" class="w-5 h-5 text-amber-500 mr-2.5 sm:mr-3 shrink-0 transition-transform duration-300 group-focus-within:rotate-12"></i>
           
           <input
             id="quickInput"
             type="text"
+            enterkeyhint="send"
             autocomplete="off"
-            placeholder="Ex: Comprar desinfetante, Pagar boleto, Pesquisar..."
-            class="w-full bg-transparent text-base sm:text-[17px] text-[#1F1F1D] placeholder-[#9E9E99] focus:outline-none"
+            placeholder="Ex: Comprar desinfetante, Pagar..."
+            class="w-full min-w-0 bg-transparent text-[16px] sm:text-[17px] text-[#1F1F1D] placeholder-[#9E9E99] focus:outline-none"
           />
 
-          <div class="flex items-center gap-1.5 ml-2 shrink-0">
+          <div class="flex items-center gap-1 sm:gap-1.5 ml-2 shrink-0">
             <!-- Botão de Voz -->
             <button
               type="button"
@@ -195,8 +214,8 @@
             <button
               type="submit"
               id="submitBtn"
-              class="px-4 py-2.5 rounded-xl bg-[#1F1F1D] text-white text-sm font-medium hover:bg-black transition active:scale-95 flex items-center gap-1.5 shadow-xs">
-              <span>Salvar</span>
+              class="px-3.5 sm:px-4 py-2.5 rounded-xl bg-[#1F1F1D] text-white text-sm font-medium hover:bg-black transition active:scale-95 flex items-center gap-1.5 shadow-xs">
+              <span class="hidden xs:inline sm:inline">Salvar</span>
               <i data-lucide="arrow-up" class="w-4 h-4"></i>
             </button>
           </div>
@@ -204,9 +223,9 @@
       </form>
 
       <!-- Dica contextual sutil -->
-      <div class="flex items-center justify-between mt-2.5 px-1 text-xs text-[#8C8C87]">
+      <div class="flex items-center justify-between gap-2 mt-2.5 px-1 text-[11px] sm:text-xs text-[#8C8C87]">
         <span>O verbo inicial organiza automaticamente em blocos.</span>
-        <button type="button" onclick="seedExamples()" id="seedBtn" class="underline hover:text-[#1F1F1D] transition">
+        <button type="button" onclick="seedExamples()" id="seedBtn" class="underline hover:text-[#1F1F1D] transition shrink-0">
           Testar exemplos
         </button>
       </div>
@@ -214,7 +233,7 @@
 
     <!-- Grade de Blocos Dinâmicos -->
     <section>
-      <div class="flex items-center justify-between mb-4 px-1">
+      <div class="flex items-center justify-between mb-3.5 sm:mb-4 px-1">
         <h2 class="text-xs font-semibold uppercase tracking-wider text-[#6E6E6A]">
           Seus Blocos de Contexto
         </h2>
@@ -222,10 +241,10 @@
       </div>
 
       <!-- Grid Responsivo -->
-      <div id="blocksGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+      <div id="blocksGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5"></div>
 
       <!-- Estado Vazio -->
-      <div id="emptyState" class="hidden text-center py-16 px-6 bg-white/60 rounded-3xl border border-dashed border-[#E2E2DE]">
+      <div id="emptyState" class="hidden text-center py-14 sm:py-16 px-6 bg-white/60 rounded-3xl border border-dashed border-[#E2E2DE]">
         <div class="w-12 h-12 rounded-2xl bg-gray-100 text-gray-500 flex items-center justify-center mx-auto mb-3">
           <i data-lucide="feather" class="w-6 h-6"></i>
         </div>
@@ -237,42 +256,46 @@
     </section>
   </div>
 
-  <!-- Modal de Foco do Bloco Selecionado -->
+  <!-- Modal de Foco do Bloco Selecionado (Bottom Sheet no Mobile / Modal no Desktop) -->
   <div id="blockModal" class="modal-backdrop fixed inset-0 z-40 bg-black/25 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="closeModalOnBackdrop(event)">
-    <div class="modal-panel w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border border-[#EAEAE6] shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
+    <div class="modal-panel w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border border-[#EAEAE6] shadow-2xl overflow-hidden max-h-[86dvh] flex flex-col safe-modal-bottom">
       
-      <div id="modalHeaderBar" class="px-6 pt-6 pb-4 border-b border-[#F1F1EE] flex items-center justify-between">
+      <!-- Puxador visual para mobile -->
+      <div class="w-10 h-1 bg-gray-200 rounded-full mx-auto mt-2.5 sm:hidden"></div>
+
+      <div id="modalHeaderBar" class="px-5 sm:px-6 pt-4 sm:pt-6 pb-4 border-b border-[#F1F1EE] flex items-center justify-between">
         <div class="flex items-center gap-3">
-          <div id="modalIconWrap" class="w-10 h-10 rounded-2xl flex items-center justify-center">
+          <div id="modalIconWrap" class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0">
             <i id="modalIcon" data-lucide="folder" class="w-5 h-5"></i>
           </div>
           <div>
-            <h3 id="modalTitle" class="text-xl font-bold text-[#1F1F1D]">Bloco</h3>
+            <h3 id="modalTitle" class="text-lg sm:text-xl font-bold text-[#1F1F1D]">Bloco</h3>
             <p id="modalSubtitle" class="text-xs text-[#6E6E6A]">0 itens pendentes</p>
           </div>
         </div>
 
         <div class="flex items-center gap-1.5">
           <button onclick="clearCompletedInBlock()" title="Limpar concluídos"
-            class="p-2 rounded-xl text-[#6E6E6A] hover:bg-gray-100 hover:text-[#1F1F1D] transition text-xs font-medium flex items-center gap-1">
+            class="p-2.5 rounded-xl text-[#6E6E6A] hover:bg-gray-100 hover:text-[#1F1F1D] transition text-xs font-medium flex items-center gap-1">
             <i data-lucide="sparkles" class="w-4 h-4"></i>
           </button>
           <button onclick="closeBlockModal()"
-            class="p-2 rounded-xl text-[#6E6E6A] hover:bg-gray-100 hover:text-[#1F1F1D] transition">
+            class="p-2.5 rounded-xl text-[#6E6E6A] hover:bg-gray-100 hover:text-[#1F1F1D] transition">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
       </div>
 
       <!-- Input direto dentro do bloco -->
-      <form id="insideBlockForm" class="px-6 py-3 bg-[#FBFBFA] border-b border-[#F1F1EE] flex items-center gap-2">
+      <form id="insideBlockForm" class="px-5 sm:px-6 py-3 bg-[#FBFBFA] border-b border-[#F1F1EE] flex items-center gap-2">
         <input
           id="insideBlockInput"
           type="text"
+          enterkeyhint="send"
           placeholder="Adicionar direto neste bloco..."
-          class="w-full bg-transparent text-sm text-[#1F1F1D] placeholder-[#9E9E99] focus:outline-none"
+          class="w-full bg-transparent text-[16px] sm:text-sm text-[#1F1F1D] placeholder-[#9E9E99] focus:outline-none"
         />
-        <button type="submit" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#1F1F1D] text-white hover:bg-black transition">
+        <button type="submit" class="text-xs font-semibold px-3.5 py-2 rounded-xl bg-[#1F1F1D] text-white hover:bg-black transition shrink-0">
           + Add
         </button>
       </form>
@@ -282,7 +305,7 @@
     </div>
   </div>
 
-  <!-- Modal de Configuração Rápida (Firebase / Vercel) -->
+  <!-- Modal de Configuração Rápida -->
   <div id="configModal" class="modal-backdrop fixed inset-0 z-40 bg-black/25 flex items-center justify-center p-4" onclick="if(event.target===this) closeConfigModal()">
     <div class="modal-panel w-full max-w-md bg-white rounded-3xl border border-[#EAEAE6] shadow-2xl p-6">
       <div class="flex items-center justify-between mb-4">
@@ -298,17 +321,17 @@
         <div>
           <label class="block text-xs font-medium text-[#1F1F1D] mb-1">Firebase Database URL</label>
           <input id="cfgFirebaseUrl" type="url"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAE6] text-sm focus:outline-none focus:border-gray-400" />
+            class="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAE6] text-[16px] sm:text-sm focus:outline-none focus:border-gray-400" />
         </div>
         <div>
           <label class="block text-xs font-medium text-[#1F1F1D] mb-1">Endpoint Vercel</label>
           <input id="cfgVercelUrl" type="url"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAE6] text-sm focus:outline-none focus:border-gray-400" />
+            class="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAE6] text-[16px] sm:text-sm focus:outline-none focus:border-gray-400" />
         </div>
         <div>
           <label class="block text-xs font-medium text-[#1F1F1D] mb-1">Token Pessoal (Opcional no navegador)</label>
           <input id="cfgToken" type="password" placeholder="Mesmo token do Atalho/Vercel"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAE6] text-sm focus:outline-none focus:border-gray-400" />
+            class="w-full px-3.5 py-2.5 rounded-xl border border-[#EAEAE6] text-[16px] sm:text-sm focus:outline-none focus:border-gray-400" />
         </div>
       </div>
       <div class="flex justify-between items-center mt-6">
@@ -325,6 +348,52 @@
   <div id="toastContainer" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
 
   <script>
+    // =========================================================================
+    // -1. GERADOR DE ÍCONE APPLE-TOUCH-ICON (180x180 PNG) & SERVICE WORKER
+    // =========================================================================
+    function generateAppleTouchIcon() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 180;
+        canvas.height = 180;
+        const ctx = canvas.getContext('2d');
+
+        // Fundo escuro elegante estilo Notion
+        ctx.fillStyle = '#1F1F1D';
+        ctx.fillRect(0, 0, 180, 180);
+
+        // Estrela central âmbar
+        ctx.fillStyle = '#F59E0B';
+        ctx.beginPath();
+        ctx.moveTo(90, 42);
+        ctx.quadraticCurveTo(95, 85, 138, 90);
+        ctx.quadraticCurveTo(95, 95, 90, 138);
+        ctx.quadraticCurveTo(85, 95, 42, 90);
+        ctx.quadraticCurveTo(85, 85, 90, 42);
+        ctx.fill();
+
+        // Pontos de contexto coloridos
+        ctx.fillStyle = '#10B981';
+        ctx.beginPath();
+        ctx.arc(128, 54, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#3B82F6';
+        ctx.beginPath();
+        ctx.arc(54, 126, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        const link = document.getElementById('appleTouchIcon');
+        if (link) link.href = canvas.toDataURL('image/png');
+      } catch (e) {}
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
     // =========================================================================
     // 0. CONFIGURAÇÕES PADRÃO FIXAS DO TDAPP
     // =========================================================================
@@ -477,7 +546,6 @@
     let appState = { blocos: {} };
     let activeBlockSlug = null;
     let dbRef = null;
-    let cloudInitialSyncDone = false;
 
     function loadLocalState() {
       try {
@@ -486,15 +554,6 @@
       } catch (e) {
         console.error(e);
       }
-    }
-
-    function saveState() {
-      localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
-      if (dbRef && cloudInitialSyncDone) {
-        dbRef.set(appState.blocos).catch(err => console.error('Erro Firebase:', err));
-      }
-      renderBlocks();
-      if (activeBlockSlug) renderModalItems(activeBlockSlug);
     }
 
     function initCloudConnection() {
@@ -514,7 +573,6 @@
         }
         dbRef = firebase.database().ref('blocos');
         dbRef.on('value', (snapshot) => {
-          cloudInitialSyncDone = true;
           const val = snapshot.val();
           appState.blocos = val || {};
           localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
@@ -536,7 +594,7 @@
     }
 
     // =========================================================================
-    // 4. CAPTURA DE ANOTAÇÕES (GRAVAÇÃO DIRETA NO FIREBASE + TRIAGEM INSTANTÂNEA)
+    // 4. CAPTURA DE ANOTAÇÕES
     // =========================================================================
     function handleNewNote(rawText) {
       if (!rawText || !rawText.trim()) return;
@@ -563,7 +621,6 @@
         criado_em: Date.now()
       };
 
-      // Grava diretamente no nó específico para evitar conflito com notas vindas do iPhone
       localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
       if (dbRef) {
         dbRef.child(parsed.slug).update({
@@ -657,18 +714,18 @@
             onmousemove="handleCardTilt(event, this)"
             onmouseleave="resetCardTilt(this)"
             style="animation-delay: ${index * 45}ms; border-color: ${bloco.borderSoft || '#EAEAE6'};"
-            class="block-card cursor-pointer bg-white rounded-2xl p-5 border flex flex-col justify-between min-h-[124px] relative overflow-hidden group">
+            class="block-card cursor-pointer bg-white rounded-2xl p-4 sm:p-5 border flex flex-col justify-between min-h-[116px] sm:min-h-[124px] relative overflow-hidden group">
             
             <div style="background-color: ${bloco.cor};" class="absolute left-0 top-0 bottom-0 w-1.5 opacity-85"></div>
 
             <div class="flex items-start justify-between pl-2">
-              <div class="flex items-center gap-3">
+              <div class="flex items-center gap-3 min-w-0">
                 <div style="background-color: ${bloco.bgSoft || '#F3F4F6'}; color: ${bloco.cor};"
-                     class="w-10 h-10 rounded-xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+                     class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110">
                   <i data-lucide="${bloco.icone || 'folder'}" class="w-5 h-5"></i>
                 </div>
-                <div>
-                  <h3 class="font-bold text-base text-[#1F1F1D] leading-tight">${escapeHtml(bloco.titulo)}</h3>
+                <div class="min-w-0">
+                  <h3 class="font-bold text-base text-[#1F1F1D] leading-tight truncate">${escapeHtml(bloco.titulo)}</h3>
                   <span class="text-xs text-[#6E6E6A]">
                     ${pendingArr.length} ${pendingArr.length === 1 ? 'pendente' : 'pendentes'}
                   </span>
@@ -676,12 +733,12 @@
               </div>
 
               <span style="background-color: ${bloco.bgSoft || '#F3F4F6'}; color: ${bloco.cor};"
-                    class="text-xs font-bold px-2.5 py-1 rounded-full">
+                    class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ml-2">
                 ${pendingArr.length}
               </span>
             </div>
 
-            <p class="pl-2 mt-4 text-xs text-[#6E6E6A] truncate">
+            <p class="pl-2 mt-3.5 text-xs text-[#6E6E6A] truncate">
               ${escapeHtml(previewText)}
             </p>
           </div>
@@ -693,6 +750,7 @@
     }
 
     function handleCardTilt(e, card) {
+      if (window.innerWidth < 768) return;
       const rect = card.getBoundingClientRect();
       const x = (e.clientX - rect.left) / rect.width - 0.5;
       const y = (e.clientY - rect.top) / rect.height - 0.5;
@@ -751,21 +809,21 @@
 
       listEl.innerHTML = entries.map(([id, item]) => `
         <div class="task-item ${item.concluido ? 'completed opacity-65' : ''} flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#FBFBFA] border border-[#EAEAE6] hover:border-gray-300">
-          <button onclick="toggleItemDone('${slug}', '${id}', event)" class="flex items-center gap-3 text-left flex-1">
+          <button onclick="toggleItemDone('${slug}', '${id}', event)" class="flex items-center gap-3 text-left flex-1 min-w-0">
             <span style="${item.concluido ? `background-color:${bloco.cor}; border-color:${bloco.cor};` : ''}"
                   class="w-5 h-5 rounded-full border-2 border-gray-300 flex items-center justify-center shrink-0 transition-colors">
               ${item.concluido ? '<i data-lucide="check" class="w-3 h-3 text-white"></i>' : ''}
             </span>
-            <div>
-              <p class="task-text text-sm font-medium text-[#1F1F1D]">${escapeHtml(item.texto_limpo)}</p>
+            <div class="min-w-0">
+              <p class="task-text text-sm font-medium text-[#1F1F1D] break-words">${escapeHtml(item.texto_limpo)}</p>
               ${item.texto_original && item.texto_original.toLowerCase() !== item.texto_limpo.toLowerCase()
-                ? `<span class="text-[11px] text-[#9E9E99]">Original: "${escapeHtml(item.texto_original)}"</span>`
+                ? `<span class="block text-[11px] text-[#9E9E99] truncate">Original: "${escapeHtml(item.texto_original)}"</span>`
                 : ''}
             </div>
           </button>
 
           <button onclick="deleteItem('${slug}', '${id}')" title="Excluir"
-            class="p-1.5 rounded-lg text-[#9E9E99] hover:text-red-500 hover:bg-red-50 transition">
+            class="p-2 rounded-lg text-[#9E9E99] hover:text-red-500 hover:bg-red-50 transition shrink-0">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
           </button>
         </div>
@@ -836,7 +894,8 @@
     function toggleVoiceCapture() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognition) {
-        showToast('Seu navegador não suporta ditado por voz.', '#EF4444');
+        showToast('Use o microfone do teclado do iPhone para ditar.', '#3B82F6');
+        document.getElementById('quickInput').focus();
         return;
       }
 
@@ -868,7 +927,7 @@
       recognition.onend = () => {
         isRecording = false;
         btn.classList.remove('recording-pulse');
-        input.placeholder = 'Ex: Comprar desinfetante, Pagar boleto, Pesquisar...';
+        input.placeholder = 'Ex: Comprar desinfetante, Pagar...';
         if (input.value.trim()) {
           const val = input.value;
           input.value = '';
@@ -976,6 +1035,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      generateAppleTouchIcon();
       loadLocalState();
       renderBlocks();
       initCloudConnection();
