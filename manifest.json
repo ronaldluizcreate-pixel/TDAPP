@@ -1,0 +1,19 @@
+{
+  "name": "TDAPP — Captura Rápida",
+  "short_name": "TDAPP",
+  "description": "Anotações ultrarrápidas organizadas automaticamente por verbos.",
+  "start_url": "./index.html?capture=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FBFBFA",
+  "theme_color": "#FBFBFA",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='116' fill='%231F1F1D'/%3E%3Cpath d='M256 120l26 78 78 26-78 26-26 78-26-78-78-26 78-26z' fill='%23F59E0B'/%3E%3Ccircle cx='356' cy='156' r='18' fill='%2310B981'/%3E%3Ccircle cx='164' cy='348' r='14' fill='%233B82F6'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
