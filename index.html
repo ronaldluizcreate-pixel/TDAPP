@@ -18,7 +18,7 @@
   <!-- Google Fonts: Inter & Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
 
   <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js"></script>
@@ -47,7 +47,6 @@
       overscroll-behavior-y: none;
     }
 
-    /* Respeita notch / Ilha Dinâmica e barra inferior do iPhone */
     .safe-container {
       padding-top: max(1.75rem, calc(env(safe-area-inset-top) + 0.75rem));
       padding-bottom: max(5rem, calc(env(safe-area-inset-bottom) + 2rem));
@@ -64,14 +63,8 @@
     }
 
     @keyframes cardPopIn {
-      0% {
-        opacity: 0;
-        transform: translateY(16px) scale(0.96);
-      }
-      100% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
+      0% { opacity: 0; transform: translateY(16px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
     }
 
     .block-card {
@@ -130,13 +123,48 @@
       opacity: 1;
     }
 
+    /* Estilos de Arrastar & Agrupar (Estilo Abas Brave) */
     .task-item {
-      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.22s ease,
+                  border-color 0.18s ease,
+                  background-color 0.18s ease;
+      user-select: none;
     }
 
     .task-item.completed .task-text {
       text-decoration: line-through;
       color: #9CA3AF;
+    }
+
+    .task-item.is-dragging {
+      opacity: 0.45;
+      transform: scale(0.97);
+    }
+
+    .drop-target-merge {
+      border-color: #6366F1 !important;
+      background-color: #EEF2FF !important;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22) !important;
+      transform: scale(1.015);
+    }
+
+    .drop-target-before {
+      box-shadow: 0 -3px 0 0 #1F1F1D !important;
+    }
+
+    .drop-target-after {
+      box-shadow: 0 3px 0 0 #1F1F1D !important;
+    }
+
+    .drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.94;
+      transform: scale(1.03) rotate(1deg);
+      box-shadow: 0 18px 36px -8px rgba(0, 0, 0, 0.18);
+      transition: none !important;
     }
 
     @keyframes toastSlide {
@@ -150,6 +178,13 @@
       animation: toastSlide 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
+    /* Remove setas do input numérico de valor */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
     ::-webkit-scrollbar { width: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #E2E2DE; border-radius: 99px; }
@@ -157,7 +192,6 @@
 </head>
 <body class="antialiased selection:bg-indigo-100 selection:text-indigo-900">
 
-  <!-- Canvas invisível para partículas ao concluir tarefas -->
   <canvas id="particleCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
 
   <!-- Container Principal Responsivo -->
@@ -195,12 +229,11 @@
             type="text"
             enterkeyhint="send"
             autocomplete="off"
-            placeholder="Ex: Comprar desinfetante, Pagar..."
+            placeholder="Ex: Comprar cebola, alho e azeite..."
             class="w-full min-w-0 bg-transparent text-[16px] sm:text-[17px] text-[#1F1F1D] placeholder-[#9E9E99] focus:outline-none"
           />
 
           <div class="flex items-center gap-1 sm:gap-1.5 ml-2 shrink-0">
-            <!-- Botão de Voz -->
             <button
               type="button"
               id="voiceBtn"
@@ -210,7 +243,6 @@
               <i data-lucide="mic" class="w-5 h-5"></i>
             </button>
 
-            <!-- Botão Enviar -->
             <button
               type="submit"
               id="submitBtn"
@@ -222,9 +254,8 @@
         </div>
       </form>
 
-      <!-- Dica contextual sutil -->
       <div class="flex items-center justify-between gap-2 mt-2.5 px-1 text-[11px] sm:text-xs text-[#8C8C87]">
-        <span>O verbo inicial organiza automaticamente em blocos.</span>
+        <span>Separe itens com vírgula ou "e". Use "aspas" para manter junto.</span>
         <button type="button" onclick="seedExamples()" id="seedBtn" class="underline hover:text-[#1F1F1D] transition shrink-0">
           Testar exemplos
         </button>
@@ -240,10 +271,8 @@
         <span id="totalCounter" class="text-xs font-medium text-[#8C8C87]">0 pendências</span>
       </div>
 
-      <!-- Grid Responsivo -->
       <div id="blocksGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5"></div>
 
-      <!-- Estado Vazio -->
       <div id="emptyState" class="hidden text-center py-14 sm:py-16 px-6 bg-white/60 rounded-3xl border border-dashed border-[#E2E2DE]">
         <div class="w-12 h-12 rounded-2xl bg-gray-100 text-gray-500 flex items-center justify-center mx-auto mb-3">
           <i data-lucide="feather" class="w-6 h-6"></i>
@@ -256,25 +285,29 @@
     </section>
   </div>
 
-  <!-- Modal de Foco do Bloco Selecionado (Bottom Sheet no Mobile / Modal no Desktop) -->
+  <!-- Modal de Foco do Bloco Selecionado -->
   <div id="blockModal" class="modal-backdrop fixed inset-0 z-40 bg-black/25 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="closeModalOnBackdrop(event)">
-    <div class="modal-panel w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border border-[#EAEAE6] shadow-2xl overflow-hidden max-h-[86dvh] flex flex-col safe-modal-bottom">
+    <div class="modal-panel w-full max-w-xl bg-white rounded-t-3xl sm:rounded-3xl border border-[#EAEAE6] shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col safe-modal-bottom">
       
-      <!-- Puxador visual para mobile -->
       <div class="w-10 h-1 bg-gray-200 rounded-full mx-auto mt-2.5 sm:hidden"></div>
 
-      <div id="modalHeaderBar" class="px-5 sm:px-6 pt-4 sm:pt-6 pb-4 border-b border-[#F1F1EE] flex items-center justify-between">
-        <div class="flex items-center gap-3">
+      <div id="modalHeaderBar" class="px-5 sm:px-6 pt-4 sm:pt-6 pb-4 border-b border-[#F1F1EE] flex items-center justify-between gap-2">
+        <div class="flex items-center gap-3 min-w-0">
           <div id="modalIconWrap" class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0">
             <i id="modalIcon" data-lucide="folder" class="w-5 h-5"></i>
           </div>
-          <div>
-            <h3 id="modalTitle" class="text-lg sm:text-xl font-bold text-[#1F1F1D]">Bloco</h3>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 id="modalTitle" class="text-lg sm:text-xl font-bold text-[#1F1F1D] truncate">Bloco</h3>
+              <span id="modalTotalValueBadge" class="hidden text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                R$ 0,00
+              </span>
+            </div>
             <p id="modalSubtitle" class="text-xs text-[#6E6E6A]">0 itens pendentes</p>
           </div>
         </div>
 
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1 shrink-0">
           <button onclick="clearCompletedInBlock()" title="Limpar concluídos"
             class="p-2.5 rounded-xl text-[#6E6E6A] hover:bg-gray-100 hover:text-[#1F1F1D] transition text-xs font-medium flex items-center gap-1">
             <i data-lucide="sparkles" class="w-4 h-4"></i>
@@ -286,13 +319,13 @@
         </div>
       </div>
 
-      <!-- Input direto dentro do bloco -->
+      <!-- Input direto dentro do bloco (também aceita vírgula e "e") -->
       <form id="insideBlockForm" class="px-5 sm:px-6 py-3 bg-[#FBFBFA] border-b border-[#F1F1EE] flex items-center gap-2">
         <input
           id="insideBlockInput"
           type="text"
           enterkeyhint="send"
-          placeholder="Adicionar direto neste bloco..."
+          placeholder="Adicionar item (ou vários separados por vírgula)..."
           class="w-full bg-transparent text-[16px] sm:text-sm text-[#1F1F1D] placeholder-[#9E9E99] focus:outline-none"
         />
         <button type="submit" class="text-xs font-semibold px-3.5 py-2 rounded-xl bg-[#1F1F1D] text-white hover:bg-black transition shrink-0">
@@ -300,8 +333,13 @@
         </button>
       </form>
 
-      <!-- Lista de Itens do Bloco -->
-      <div id="modalItemsList" class="p-4 sm:p-6 overflow-y-auto space-y-2.5 flex-1"></div>
+      <!-- Dica de agrupamento por arraste -->
+      <div class="px-5 sm:px-6 py-2 bg-gray-50/70 border-b border-[#F1F1EE] text-[11px] text-[#8C8C87] flex items-center justify-between">
+        <span>Arraste sobre o centro de um item para criar grupo, ou nas bordas para reordenar.</span>
+      </div>
+
+      <!-- Lista de Itens e Grupos do Bloco -->
+      <div id="modalItemsList" class="p-4 sm:p-5 overflow-y-auto space-y-2.5 flex-1"></div>
     </div>
   </div>
 
@@ -358,11 +396,9 @@
         canvas.height = 180;
         const ctx = canvas.getContext('2d');
 
-        // Fundo escuro elegante estilo Notion
         ctx.fillStyle = '#1F1F1D';
         ctx.fillRect(0, 0, 180, 180);
 
-        // Estrela central âmbar
         ctx.fillStyle = '#F59E0B';
         ctx.beginPath();
         ctx.moveTo(90, 42);
@@ -372,7 +408,6 @@
         ctx.quadraticCurveTo(85, 85, 90, 42);
         ctx.fill();
 
-        // Pontos de contexto coloridos
         ctx.fillStyle = '#10B981';
         ctx.beginPath();
         ctx.arc(128, 54, 8, 0, Math.PI * 2);
@@ -423,7 +458,8 @@
         cor: '#10B981',
         bgSoft: '#ECFDF5',
         borderSoft: '#A7F3D0',
-        icone: 'shopping-bag'
+        icone: 'shopping-bag',
+        hasPrice: true
       },
       {
         verbs: ['pagar', 'transferir', 'pix', 'quitar', 'cobrar', 'fatura', 'boleto', 'depositar'],
@@ -432,7 +468,8 @@
         cor: '#F59E0B',
         bgSoft: '#FFFBEB',
         borderSoft: '#FDE68A',
-        icone: 'credit-card'
+        icone: 'credit-card',
+        hasPrice: true
       },
       {
         verbs: ['pesquisar', 'estudar', 'ler', 'buscar', 'investigar', 'aprender', 'revisar', 'ver'],
@@ -441,7 +478,8 @@
         cor: '#3B82F6',
         bgSoft: '#EFF6FF',
         borderSoft: '#BFDBFE',
-        icone: 'search'
+        icone: 'search',
+        hasPrice: false
       },
       {
         verbs: ['programar', 'codar', 'desenvolver', 'criar', 'deployar', 'configurar', 'integrar', 'debugar', 'corrigir'],
@@ -450,7 +488,8 @@
         cor: '#8B5CF6',
         bgSoft: '#F5F3FF',
         borderSoft: '#DDD6FE',
-        icone: 'code-2'
+        icone: 'code-2',
+        hasPrice: false
       },
       {
         verbs: ['ligar', 'mandar', 'enviar', 'responder', 'falar', 'avisar', 'chamar', 'marcar', 'agendar'],
@@ -459,7 +498,8 @@
         cor: '#EC4899',
         bgSoft: '#FDF2F8',
         borderSoft: '#FBCFE8',
-        icone: 'message-circle'
+        icone: 'message-circle',
+        hasPrice: false
       },
       {
         verbs: ['consertar', 'arrumar', 'limpar', 'organizar', 'lavar', 'trocar', 'instalar'],
@@ -468,7 +508,8 @@
         cor: '#14B8A6',
         bgSoft: '#F0FDFA',
         borderSoft: '#99F6E4',
-        icone: 'wrench'
+        icone: 'wrench',
+        hasPrice: false
       }
     ];
 
@@ -479,9 +520,29 @@
     ];
 
     // =========================================================================
-    // 2. MOTOR LOCAL DE TRIAGEM POR VERBO E LIMPEZA DE CONTEXTO
+    // 2. PARSER DE MÚLTIPLOS ITENS (VÍRGULAS, "E" E PROTEÇÃO POR ASPAS)
     // =========================================================================
-    function classifyThought(rawText) {
+    function splitSmartItems(text) {
+      const quoted = [];
+      // Protege tudo que está entre aspas duplas ou simples
+      const masked = text.replace(/["“”']([^"“”']+)["“”']/g, (_, inner) => {
+        const key = `__QUOTE_${quoted.length}__`;
+        quoted.push(inner.trim());
+        return key;
+      });
+
+      // Divide por vírgula, ponto e vírgula, ou conjunção " e "
+      const rawParts = masked
+        .split(/\s*(?:,|;|\be\b)\s*/i)
+        .map(p => p.trim())
+        .filter(Boolean);
+
+      return rawParts.map(part =>
+        part.replace(/__QUOTE_(\d+)__/g, (_, idx) => quoted[Number(idx)] || '')
+      );
+    }
+
+    function classifyThoughtMultiple(rawText) {
       const cleaned = rawText.trim();
       const words = cleaned.split(/\s+/);
       const firstWordNorm = words[0]
@@ -495,57 +556,66 @@
       if (matchedRule) {
         let remainder = words.slice(1).join(' ');
         remainder = remainder.replace(/^(depois\s+sobre|sobre|depois|o|a|os|as|um|uma|para)\s+/i, '').trim();
-        
-        const itemLimpo = remainder.length > 1
-          ? remainder.charAt(0).toUpperCase() + remainder.slice(1)
-          : cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+        const parts = splitSmartItems(remainder || cleaned);
 
-        return {
-          slug: matchedRule.slug,
-          titulo: matchedRule.titulo,
-          cor: matchedRule.cor,
-          bgSoft: matchedRule.bgSoft,
-          borderSoft: matchedRule.borderSoft,
-          icone: matchedRule.icone,
-          texto_limpo: itemLimpo,
-          texto_original: cleaned
-        };
+        return parts.map(part => {
+          const cleanItem = part.replace(/^(o|a|os|as|um|uma)\s+/i, '').trim();
+          const finalText = cleanItem.length > 0
+            ? cleanItem.charAt(0).toUpperCase() + cleanItem.slice(1)
+            : cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+
+          return {
+            slug: matchedRule.slug,
+            titulo: matchedRule.titulo,
+            cor: matchedRule.cor,
+            bgSoft: matchedRule.bgSoft,
+            borderSoft: matchedRule.borderSoft,
+            icone: matchedRule.icone,
+            texto_limpo: finalText,
+            texto_original: cleaned
+          };
+        });
       }
 
       if (firstWordNorm.length > 3 && /(ar|er|ir)$/.test(firstWordNorm) && words.length > 1) {
         const verbTitle = words[0].charAt(0).toUpperCase() + words[0].slice(1).toLowerCase();
         const palette = FALLBACK_COLORS[firstWordNorm.length % FALLBACK_COLORS.length];
         const remainder = words.slice(1).join(' ');
-        return {
+        const parts = splitSmartItems(remainder);
+
+        return parts.map(part => ({
           slug: firstWordNorm,
           titulo: verbTitle,
           cor: palette.cor,
           bgSoft: palette.bgSoft,
           borderSoft: palette.borderSoft,
           icone: palette.icone,
-          texto_limpo: remainder.charAt(0).toUpperCase() + remainder.slice(1),
+          texto_limpo: part.charAt(0).toUpperCase() + part.slice(1),
           texto_original: cleaned
-        };
+        }));
       }
 
-      return {
+      const parts = splitSmartItems(cleaned);
+      return parts.map(part => ({
         slug: 'notas-rapidas',
         titulo: 'Notas Rápidas',
         cor: '#64748B',
         bgSoft: '#F8FAFC',
         borderSoft: '#E2E8F0',
         icone: 'sticky-note',
-        texto_limpo: cleaned.charAt(0).toUpperCase() + cleaned.slice(1),
+        texto_limpo: part.charAt(0).toUpperCase() + part.slice(1),
         texto_original: cleaned
-      };
+      }));
     }
 
     // =========================================================================
-    // 3. ESTADO E PERSISTÊNCIA (FIREBASE EM TEMPO REAL + CACHE LOCAL)
+    // 3. ESTADO E PERSISTÊNCIA (FIREBASE + CACHE LOCAL)
     // =========================================================================
     let appState = { blocos: {} };
     let activeBlockSlug = null;
     let dbRef = null;
+    let editingItemId = null;
+    let editingGroupId = null;
 
     function loadLocalState() {
       try {
@@ -553,6 +623,13 @@
         if (saved) appState = JSON.parse(saved);
       } catch (e) {
         console.error(e);
+      }
+    }
+
+    function persistBlock(slug) {
+      localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
+      if (dbRef && appState.blocos[slug]) {
+        dbRef.child(slug).set(appState.blocos[slug]).catch(err => console.error(err));
       }
     }
 
@@ -577,7 +654,9 @@
           appState.blocos = val || {};
           localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
           renderBlocks();
-          if (activeBlockSlug) renderModalItems(activeBlockSlug);
+          if (activeBlockSlug && !editingItemId && !editingGroupId) {
+            renderModalItems(activeBlockSlug);
+          }
 
           statusEl.textContent = 'Nuvem Sincronizada';
           dotEl.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
@@ -594,48 +673,52 @@
     }
 
     // =========================================================================
-    // 4. CAPTURA DE ANOTAÇÕES
+    // 4. CAPTURA DE ANOTAÇÕES (SUPORTA MÚLTIPLOS ITENS)
     // =========================================================================
     function handleNewNote(rawText) {
       if (!rawText || !rawText.trim()) return;
 
-      const parsed = classifyThought(rawText);
-      const itemId = 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      const parsedList = classifyThoughtMultiple(rawText);
+      const first = parsedList[0];
 
-      if (!appState.blocos[parsed.slug]) {
-        appState.blocos[parsed.slug] = {
-          titulo: parsed.titulo,
-          cor: parsed.cor,
-          bgSoft: parsed.bgSoft,
-          borderSoft: parsed.borderSoft,
-          icone: parsed.icone,
-          itens: {}
+      if (!appState.blocos[first.slug]) {
+        appState.blocos[first.slug] = {
+          titulo: first.titulo,
+          cor: first.cor,
+          bgSoft: first.bgSoft,
+          borderSoft: first.borderSoft,
+          icone: first.icone,
+          itens: {},
+          grupos: {}
         };
       }
 
-      appState.blocos[parsed.slug].itens = appState.blocos[parsed.slug].itens || {};
-      appState.blocos[parsed.slug].itens[itemId] = {
-        texto_limpo: parsed.texto_limpo,
-        texto_original: parsed.texto_original,
-        concluido: false,
-        criado_em: Date.now()
-      };
+      const bloco = appState.blocos[first.slug];
+      bloco.itens = bloco.itens || {};
+      const existingCount = Object.keys(bloco.itens).length;
 
-      localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
-      if (dbRef) {
-        dbRef.child(parsed.slug).update({
-          titulo: appState.blocos[parsed.slug].titulo,
-          cor: appState.blocos[parsed.slug].cor,
-          bgSoft: appState.blocos[parsed.slug].bgSoft,
-          borderSoft: appState.blocos[parsed.slug].borderSoft,
-          icone: appState.blocos[parsed.slug].icone
-        });
-        dbRef.child(`${parsed.slug}/itens/${itemId}`).set(appState.blocos[parsed.slug].itens[itemId]);
-      }
+      parsedList.forEach((parsed, idx) => {
+        const itemId = 'item_' + (Date.now() + idx) + '_' + Math.random().toString(36).slice(2, 6);
+        bloco.itens[itemId] = {
+          texto_limpo: parsed.texto_limpo,
+          texto_original: parsed.texto_original,
+          valor: 0,
+          concluido: false,
+          arquivado: false,
+          grupo_id: null,
+          ordem: existingCount + idx,
+          criado_em: Date.now() + idx
+        };
+      });
 
+      persistBlock(first.slug);
       renderBlocks();
-      if (activeBlockSlug) renderModalItems(activeBlockSlug);
-      showToast(`Guardado em ${parsed.titulo}`, parsed.cor);
+      if (activeBlockSlug === first.slug) renderModalItems(first.slug);
+
+      const labelToast = parsedList.length > 1
+        ? `${parsedList.length} itens salvos em ${first.titulo}`
+        : `Guardado em ${first.titulo}`;
+      showToast(labelToast, first.cor);
     }
 
     document.getElementById('captureForm').addEventListener('submit', (e) => {
@@ -653,28 +736,55 @@
       const val = input.value.trim();
       if (!val) return;
 
-      const itemId = 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-      const itemData = {
-        texto_limpo: val.charAt(0).toUpperCase() + val.slice(1),
-        texto_original: val,
-        concluido: false,
-        criado_em: Date.now()
-      };
+      const parts = splitSmartItems(val);
+      const bloco = appState.blocos[activeBlockSlug];
+      bloco.itens = bloco.itens || {};
+      const existingCount = Object.keys(bloco.itens).length;
 
-      appState.blocos[activeBlockSlug].itens = appState.blocos[activeBlockSlug].itens || {};
-      appState.blocos[activeBlockSlug].itens[itemId] = itemData;
+      parts.forEach((part, idx) => {
+        const itemId = 'item_' + (Date.now() + idx) + '_' + Math.random().toString(36).slice(2, 6);
+        bloco.itens[itemId] = {
+          texto_limpo: part.charAt(0).toUpperCase() + part.slice(1),
+          texto_original: part,
+          valor: 0,
+          concluido: false,
+          arquivado: false,
+          grupo_id: null,
+          ordem: existingCount + idx,
+          criado_em: Date.now() + idx
+        };
+      });
+
       input.value = '';
-
-      localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
-      if (dbRef) {
-        dbRef.child(`${activeBlockSlug}/itens/${itemId}`).set(itemData);
-      }
+      persistBlock(activeBlockSlug);
       renderBlocks();
       renderModalItems(activeBlockSlug);
     });
 
     // =========================================================================
-    // 5. RENDERIZAÇÃO DOS BLOCOS E MICRO-INTERAÇÕES
+    // 5. FORMATAÇÃO DE MOEDA & CÁLCULO DE SOMAS
+    // =========================================================================
+    function isMonetaryBlock(slug) {
+      return slug === 'compras' || slug === 'pagamentos';
+    }
+
+    function formatBRL(num) {
+      const val = Number(num) || 0;
+      return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function updateItemPrice(slug, itemId, rawValue) {
+      const item = appState.blocos[slug]?.itens?.[itemId];
+      if (!item) return;
+      const normalized = String(rawValue).replace(',', '.').replace(/[^0-9.]/g, '');
+      item.valor = parseFloat(normalized) || 0;
+      persistBlock(slug);
+      renderBlocks();
+      renderModalItems(slug);
+    }
+
+    // =========================================================================
+    // 6. RENDERIZAÇÃO DOS CARDS DA TELA INICIAL
     // =========================================================================
     function renderBlocks() {
       const grid = document.getElementById('blocksGrid');
@@ -699,14 +809,16 @@
 
       grid.innerHTML = slugs.map((slug, index) => {
         const bloco = appState.blocos[slug];
-        const itensObj = bloco.itens || {};
-        const itensArr = Object.values(itensObj);
+        const itensArr = Object.values(bloco.itens || {}).filter(i => !i.arquivado);
         const pendingArr = itensArr.filter(i => !i.concluido);
         totalPending += pendingArr.length;
 
+        const totalMoney = itensArr.reduce((acc, i) => acc + (Number(i.valor) || 0), 0);
+        const showMoney = isMonetaryBlock(slug) && totalMoney > 0;
+
         const previewText = pendingArr.length > 0
           ? pendingArr.slice(0, 2).map(i => i.texto_limpo).join(' • ')
-          : 'Tudo concluído por aqui';
+          : (itensArr.length > 0 ? 'Tudo concluído por aqui' : 'Apenas itens arquivados');
 
         return `
           <div
@@ -726,9 +838,12 @@
                 </div>
                 <div class="min-w-0">
                   <h3 class="font-bold text-base text-[#1F1F1D] leading-tight truncate">${escapeHtml(bloco.titulo)}</h3>
-                  <span class="text-xs text-[#6E6E6A]">
-                    ${pendingArr.length} ${pendingArr.length === 1 ? 'pendente' : 'pendentes'}
-                  </span>
+                  <div class="flex items-center gap-2 mt-0.5">
+                    <span class="text-xs text-[#6E6E6A]">
+                      ${pendingArr.length} ${pendingArr.length === 1 ? 'pendente' : 'pendentes'}
+                    </span>
+                    ${showMoney ? `<span class="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-md">${formatBRL(totalMoney)}</span>` : ''}
+                  </div>
                 </div>
               </div>
 
@@ -762,10 +877,14 @@
     }
 
     // =========================================================================
-    // 6. MODAL DO BLOCO & PARTÍCULAS DE DOPAMINA
+    // 7. MODAL DO BLOCO: GRUPOS (BRAVE STYLE), EDIÇÃO, VALOR E ARQUIVADAS
     // =========================================================================
+    let archiveGroupOpen = false;
+
     function openBlockModal(slug) {
       activeBlockSlug = slug;
+      editingItemId = null;
+      editingGroupId = null;
       const bloco = appState.blocos[slug];
       if (!bloco) return;
 
@@ -783,53 +902,349 @@
     function closeBlockModal() {
       document.getElementById('blockModal').classList.remove('active');
       activeBlockSlug = null;
+      editingItemId = null;
+      editingGroupId = null;
     }
 
     function closeModalOnBackdrop(e) {
       if (e.target.id === 'blockModal') closeBlockModal();
     }
 
+    function renderItemRowHTML(slug, id, item, bloco, insideGroup = false) {
+      const showPrice = isMonetaryBlock(slug);
+      const isEditing = editingItemId === id;
+      const valNum = Number(item.valor) || 0;
+
+      return `
+        <div
+          data-item-id="${id}"
+          data-group-id="${item.grupo_id || ''}"
+          onpointerdown="initPointerDrag(event, '${slug}', '${id}')"
+          class="task-item ${item.concluido ? 'completed opacity-65' : ''} ${insideGroup ? 'bg-white' : 'bg-[#FBFBFA]'} flex items-center justify-between gap-2 p-3 rounded-2xl border border-[#EAEAE6] hover:border-gray-300 relative">
+          
+          <!-- Alça de Arraste + Checkbox -->
+          <div class="flex items-center gap-2.5 flex-1 min-w-0">
+            <span class="drag-handle cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 p-0.5 shrink-0" title="Arraste para agrupar ou reordenar">
+              <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+            </span>
+
+            <button type="button" onclick="toggleItemDone('${slug}', '${id}', event)"
+              style="${item.concluido ? `background-color:${bloco.cor}; border-color:${bloco.cor};` : ''}"
+              class="w-5 h-5 rounded-full border-2 border-gray-300 flex items-center justify-center shrink-0 transition-colors">
+              ${item.concluido ? '<i data-lucide="check" class="w-3 h-3 text-white"></i>' : ''}
+            </button>
+
+            <!-- Conteúdo ou Input de Edição -->
+            <div class="flex-1 min-w-0">
+              ${isEditing ? `
+                <input
+                  id="editInput_${id}"
+                  type="text"
+                  value="${escapeHtml(item.texto_limpo)}"
+                  onkeydown="handleEditKey(event, '${slug}', '${id}')"
+                  onblur="commitEditItem('${slug}', '${id}')"
+                  class="w-full text-sm font-medium text-[#1F1F1D] bg-indigo-50/70 px-2 py-1 rounded-lg border border-indigo-300 focus:outline-none"
+                />
+              ` : `
+                <div onclick="startEditItem('${id}')" class="cursor-text group/text">
+                  <p class="task-text text-sm font-medium text-[#1F1F1D] break-words leading-snug">
+                    ${escapeHtml(item.texto_limpo)}
+                  </p>
+                </div>
+              `}
+            </div>
+          </div>
+
+          <!-- Campo de Valor (Compras/Pagamentos) + Ações -->
+          <div class="flex items-center gap-1 shrink-0">
+            ${showPrice ? `
+              <div class="flex items-center bg-white border border-[#EAEAE6] focus-within:border-emerald-400 rounded-xl px-2 py-1 w-22 sm:w-24">
+                <span class="text-[11px] text-[#8C8C87] mr-1">R$</span>
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  placeholder="0,00"
+                  value="${valNum > 0 ? valNum.toFixed(2).replace('.', ',') : ''}"
+                  onchange="updateItemPrice('${slug}', '${id}', this.value)"
+                  onclick="event.stopPropagation()"
+                  class="w-full text-right text-xs font-semibold text-[#1F1F1D] bg-transparent focus:outline-none"
+                />
+              </div>
+            ` : ''}
+
+            ${insideGroup ? `
+              <button type="button" onclick="ungroupItem('${slug}', '${id}')" title="Tirar do grupo"
+                class="p-1.5 rounded-lg text-[#9E9E99] hover:text-indigo-600 hover:bg-indigo-50 transition">
+                <i data-lucide="ungroup" class="w-3.5 h-3.5"></i>
+              </button>
+            ` : ''}
+
+            <button type="button" onclick="startEditItem('${id}')" title="Editar texto"
+              class="p-1.5 rounded-lg text-[#9E9E99] hover:text-[#1F1F1D] hover:bg-gray-100 transition">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+
+            <button type="button" onclick="toggleArchiveItem('${slug}', '${id}')" title="${item.arquivado ? 'Desarquivar' : 'Arquivar'}"
+              class="p-1.5 rounded-lg text-[#9E9E99] hover:text-amber-600 hover:bg-amber-50 transition">
+              <i data-lucide="${item.arquivado ? 'archive-restore' : 'archive'}" class="w-3.5 h-3.5"></i>
+            </button>
+
+            <button type="button" onclick="deleteItem('${slug}', '${id}')" title="Excluir"
+              class="p-1.5 rounded-lg text-[#9E9E99] hover:text-red-500 hover:bg-red-50 transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
     function renderModalItems(slug) {
       const bloco = appState.blocos[slug];
       if (!bloco) return;
 
+      bloco.grupos = bloco.grupos || {};
       const listEl = document.getElementById('modalItemsList');
-      const entries = Object.entries(bloco.itens || {}).sort((a, b) => {
-        if (a[1].concluido !== b[1].concluido) return a[1].concluido ? 1 : -1;
-        return (b[1].criado_em || 0) - (a[1].criado_em || 0);
-      });
+      const allEntries = Object.entries(bloco.itens || {}).sort((a, b) => (a[1].ordem ?? 0) - (b[1].ordem ?? 0));
 
-      const pendingCount = entries.filter(([, item]) => !item.concluido).length;
+      const activeEntries = allEntries.filter(([, item]) => !item.arquivado);
+      const archivedEntries = allEntries.filter(([, item]) => item.arquivado);
+
+      const pendingCount = activeEntries.filter(([, item]) => !item.concluido).length;
       document.getElementById('modalSubtitle').textContent = `${pendingCount} ${pendingCount === 1 ? 'item pendente' : 'itens pendentes'}`;
 
-      if (entries.length === 0) {
+      // Soma total do bloco (apenas ativos)
+      const totalBadge = document.getElementById('modalTotalValueBadge');
+      if (isMonetaryBlock(slug)) {
+        const blockSum = activeEntries.reduce((acc, [, it]) => acc + (Number(it.valor) || 0), 0);
+        totalBadge.textContent = `Total: ${formatBRL(blockSum)}`;
+        totalBadge.classList.remove('hidden');
+      } else {
+        totalBadge.classList.add('hidden');
+      }
+
+      if (activeEntries.length === 0 && archivedEntries.length === 0) {
         listEl.innerHTML = `<p class="text-center text-sm text-[#8C8C87] py-8">Nenhum item neste bloco ainda.</p>`;
         return;
       }
 
-      listEl.innerHTML = entries.map(([id, item]) => `
-        <div class="task-item ${item.concluido ? 'completed opacity-65' : ''} flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#FBFBFA] border border-[#EAEAE6] hover:border-gray-300">
-          <button onclick="toggleItemDone('${slug}', '${id}', event)" class="flex items-center gap-3 text-left flex-1 min-w-0">
-            <span style="${item.concluido ? `background-color:${bloco.cor}; border-color:${bloco.cor};` : ''}"
-                  class="w-5 h-5 rounded-full border-2 border-gray-300 flex items-center justify-center shrink-0 transition-colors">
-              ${item.concluido ? '<i data-lucide="check" class="w-3 h-3 text-white"></i>' : ''}
-            </span>
-            <div class="min-w-0">
-              <p class="task-text text-sm font-medium text-[#1F1F1D] break-words">${escapeHtml(item.texto_limpo)}</p>
-              ${item.texto_original && item.texto_original.toLowerCase() !== item.texto_limpo.toLowerCase()
-                ? `<span class="block text-[11px] text-[#9E9E99] truncate">Original: "${escapeHtml(item.texto_original)}"</span>`
-                : ''}
+      // Agrupa itens mantendo a ordem de aparição
+      const renderedGroups = new Set();
+      let htmlParts = [];
+
+      activeEntries.forEach(([id, item]) => {
+        const gId = item.grupo_id;
+
+        if (gId && bloco.grupos[gId]) {
+          if (renderedGroups.has(gId)) return;
+          renderedGroups.add(gId);
+
+          const groupMeta = bloco.grupos[gId];
+          const groupMembers = activeEntries.filter(([, it]) => it.grupo_id === gId);
+          const groupSum = groupMembers.reduce((acc, [, it]) => acc + (Number(it.valor) || 0), 0);
+          const isOpen = groupMeta.aberto !== false;
+          const isRenaming = editingGroupId === gId;
+
+          htmlParts.push(`
+            <div data-group-container="${gId}" class="rounded-2xl border-2 border-indigo-200/80 bg-indigo-50/35 p-2.5 transition-all">
+              <!-- Cabeçalho do Grupo (Estilo Aba Agrupada) -->
+              <div class="flex items-center justify-between gap-2 px-2 py-1.5">
+                <div class="flex items-center gap-2 flex-1 min-w-0">
+                  <button type="button" onclick="toggleGroupOpen('${slug}', '${gId}')"
+                    class="p-1 rounded-lg bg-indigo-100 text-indigo-700 hover:bg-indigo-200 transition shrink-0">
+                    <i data-lucide="${isOpen ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4"></i>
+                  </button>
+
+                  ${isRenaming ? `
+                    <input
+                      id="groupRenameInput_${gId}"
+                      type="text"
+                      value="${escapeHtml(groupMeta.nome || 'Grupo')}"
+                      onkeydown="handleGroupRenameKey(event, '${slug}', '${gId}')"
+                      onblur="commitRenameGroup('${slug}', '${gId}')"
+                      class="text-xs font-bold text-indigo-950 bg-white px-2 py-1 rounded-lg border border-indigo-300 focus:outline-none w-full"
+                    />
+                  ` : `
+                    <div onclick="toggleGroupOpen('${slug}', '${gId}')" class="flex items-center gap-2 cursor-pointer min-w-0 flex-1">
+                      <span class="text-xs font-bold text-indigo-950 truncate">
+                        ${escapeHtml(groupMeta.nome || 'Grupo de notas')}
+                      </span>
+                      <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 shrink-0">
+                        ${groupMembers.length} ${groupMembers.length === 1 ? 'item' : 'itens'}
+                      </span>
+                    </div>
+                  `}
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${isMonetaryBlock(slug) ? `
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-xl bg-emerald-100/90 text-emerald-800">
+                      ${formatBRL(groupSum)}
+                    </span>
+                  ` : ''}
+
+                  <button type="button" onclick="startRenameGroup('${gId}')" title="Renomear grupo"
+                    class="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-100 transition">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Itens internos quando o grupo está aberto -->
+              ${isOpen ? `
+                <div class="mt-2 space-y-2 pl-2 border-l-2 border-indigo-200">
+                  ${groupMembers.map(([mId, mItem]) => renderItemRowHTML(slug, mId, mItem, bloco, true)).join('')}
+                </div>
+              ` : ''}
             </div>
-          </button>
+          `);
+        } else {
+          // Item avulso
+          htmlParts.push(renderItemRowHTML(slug, id, item, bloco, false));
+        }
+      });
 
-          <button onclick="deleteItem('${slug}', '${id}')" title="Excluir"
-            class="p-2 rounded-lg text-[#9E9E99] hover:text-red-500 hover:bg-red-50 transition shrink-0">
-            <i data-lucide="trash-2" class="w-4 h-4"></i>
-          </button>
-        </div>
-      `).join('');
+      // Grupo automático "Arquivadas" no final do bloco
+      if (archivedEntries.length > 0) {
+        htmlParts.push(`
+          <div class="mt-5 pt-3 border-t border-[#EAEAE6]">
+            <div class="rounded-2xl border border-gray-200 bg-gray-100/70 p-2.5">
+              <button type="button" onclick="toggleArchiveGroup()" class="w-full flex items-center justify-between px-2 py-1 text-left">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="archive" class="w-4 h-4 text-gray-500"></i>
+                  <span class="text-xs font-bold text-gray-700">Arquivadas</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-200 text-gray-600">
+                    ${archivedEntries.length}
+                  </span>
+                </div>
+                <i data-lucide="${archiveGroupOpen ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4 text-gray-500"></i>
+              </button>
 
+              ${archiveGroupOpen ? `
+                <div class="mt-2 space-y-2 opacity-80">
+                  ${archivedEntries.map(([aId, aItem]) => renderItemRowHTML(slug, aId, aItem, bloco, false)).join('')}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `);
+      }
+
+      listEl.innerHTML = htmlParts.join('');
       lucide.createIcons();
+
+      if (editingItemId) {
+        const inp = document.getElementById(`editInput_${editingItemId}`);
+        if (inp) { inp.focus(); inp.select(); }
+      }
+      if (editingGroupId) {
+        const gInp = document.getElementById(`groupRenameInput_${editingGroupId}`);
+        if (gInp) { gInp.focus(); gInp.select(); }
+      }
+    }
+
+    // =========================================================================
+    // 8. AÇÕES DE EDIÇÃO, GRUPOS, ARQUIVAMENTO E CONCLUSÃO
+    // =========================================================================
+    function startEditItem(itemId) {
+      editingItemId = itemId;
+      if (activeBlockSlug) renderModalItems(activeBlockSlug);
+    }
+
+    function handleEditKey(e, slug, itemId) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitEditItem(slug, itemId);
+      } else if (e.key === 'Escape') {
+        editingItemId = null;
+        renderModalItems(slug);
+      }
+    }
+
+    function commitEditItem(slug, itemId) {
+      const inp = document.getElementById(`editInput_${itemId}`);
+      if (inp && appState.blocos[slug]?.itens?.[itemId]) {
+        const newVal = inp.value.trim();
+        if (newVal) {
+          appState.blocos[slug].itens[itemId].texto_limpo = newVal;
+          persistBlock(slug);
+          renderBlocks();
+        }
+      }
+      editingItemId = null;
+      if (activeBlockSlug) renderModalItems(activeBlockSlug);
+    }
+
+    function toggleGroupOpen(slug, groupId) {
+      const g = appState.blocos[slug]?.grupos?.[groupId];
+      if (!g) return;
+      g.aberto = g.aberto === false ? true : false;
+      persistBlock(slug);
+      renderModalItems(slug);
+    }
+
+    function startRenameGroup(groupId) {
+      editingGroupId = groupId;
+      if (activeBlockSlug) renderModalItems(activeBlockSlug);
+    }
+
+    function handleGroupRenameKey(e, slug, groupId) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitRenameGroup(slug, groupId);
+      } else if (e.key === 'Escape') {
+        editingGroupId = null;
+        renderModalItems(slug);
+      }
+    }
+
+    function commitRenameGroup(slug, groupId) {
+      const inp = document.getElementById(`groupRenameInput_${groupId}`);
+      if (inp && appState.blocos[slug]?.grupos?.[groupId]) {
+        const newName = inp.value.trim();
+        if (newName) {
+          appState.blocos[slug].grupos[groupId].nome = newName;
+          persistBlock(slug);
+        }
+      }
+      editingGroupId = null;
+      if (activeBlockSlug) renderModalItems(activeBlockSlug);
+    }
+
+    function ungroupItem(slug, itemId) {
+      const bloco = appState.blocos[slug];
+      const item = bloco?.itens?.[itemId];
+      if (!item || !item.grupo_id) return;
+
+      const oldGroupId = item.grupo_id;
+      item.grupo_id = null;
+
+      // Se restar apenas 1 item no grupo, dissolve o grupo automaticamente
+      const remainingInGroup = Object.values(bloco.itens).filter(i => i.grupo_id === oldGroupId);
+      if (remainingInGroup.length <= 1) {
+        remainingInGroup.forEach(i => i.grupo_id = null);
+        if (bloco.grupos) delete bloco.grupos[oldGroupId];
+      }
+
+      persistBlock(slug);
+      renderModalItems(slug);
+    }
+
+    function toggleArchiveItem(slug, itemId) {
+      const item = appState.blocos[slug]?.itens?.[itemId];
+      if (!item) return;
+      item.arquivado = !item.arquivado;
+      if (item.arquivado) {
+        item.grupo_id = null;
+        showToast('Movido para Arquivadas', '#64748B');
+      }
+      persistBlock(slug);
+      renderBlocks();
+      renderModalItems(slug);
+    }
+
+    function toggleArchiveGroup() {
+      archiveGroupOpen = !archiveGroupOpen;
+      if (activeBlockSlug) renderModalItems(activeBlockSlug);
     }
 
     function toggleItemDone(slug, itemId, event) {
@@ -842,24 +1257,32 @@
         spawnParticles(event.clientX, event.clientY, blocoColor);
       }
 
-      localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
-      if (dbRef) {
-        dbRef.child(`${slug}/itens/${itemId}/concluido`).set(item.concluido);
-      }
+      persistBlock(slug);
       renderBlocks();
       if (activeBlockSlug) renderModalItems(activeBlockSlug);
     }
 
     function deleteItem(slug, itemId) {
-      delete appState.blocos[slug].itens[itemId];
-      const remaining = Object.keys(appState.blocos[slug].itens).length;
-      if (remaining === 0) {
+      const bloco = appState.blocos[slug];
+      const oldGroupId = bloco.itens[itemId]?.grupo_id;
+      delete bloco.itens[itemId];
+
+      if (oldGroupId && bloco.grupos?.[oldGroupId]) {
+        const remainingInGroup = Object.values(bloco.itens).filter(i => i.grupo_id === oldGroupId);
+        if (remainingInGroup.length <= 1) {
+          remainingInGroup.forEach(i => i.grupo_id = null);
+          delete bloco.grupos[oldGroupId];
+        }
+      }
+
+      if (Object.keys(bloco.itens).length === 0) {
         delete appState.blocos[slug];
         closeBlockModal();
         if (dbRef) dbRef.child(slug).remove();
       } else {
-        if (dbRef) dbRef.child(`${slug}/itens/${itemId}`).remove();
+        persistBlock(slug);
       }
+
       localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
       renderBlocks();
       if (activeBlockSlug) renderModalItems(activeBlockSlug);
@@ -868,25 +1291,185 @@
     function clearCompletedInBlock() {
       if (!activeBlockSlug) return;
       const slug = activeBlockSlug;
-      const itens = appState.blocos[slug].itens || {};
+      const bloco = appState.blocos[slug];
+      const itens = bloco.itens || {};
+
       Object.keys(itens).forEach(id => {
-        if (itens[id].concluido) {
+        if (itens[id].concluido && !itens[id].arquivado) {
           delete itens[id];
-          if (dbRef) dbRef.child(`${slug}/itens/${id}`).remove();
         }
       });
+
+      // Limpa grupos vazios ou com 1 único item
+      if (bloco.grupos) {
+        Object.keys(bloco.grupos).forEach(gId => {
+          const members = Object.values(itens).filter(i => i.grupo_id === gId);
+          if (members.length <= 1) {
+            members.forEach(i => i.grupo_id = null);
+            delete bloco.grupos[gId];
+          }
+        });
+      }
+
       if (Object.keys(itens).length === 0) {
         delete appState.blocos[slug];
         closeBlockModal();
         if (dbRef) dbRef.child(slug).remove();
+      } else {
+        persistBlock(slug);
       }
+
       localStorage.setItem('tdapp_data_v1', JSON.stringify(appState));
       renderBlocks();
       if (activeBlockSlug) renderModalItems(activeBlockSlug);
     }
 
     // =========================================================================
-    // 7. CAPTURA POR VOZ (WEB SPEECH API)
+    // 9. MOTOR DE DRAG & DROP + AGRUPAMENTO MAGNÉTICO (ESTILO BRAVE TABS)
+    // =========================================================================
+    let dragState = null;
+
+    function initPointerDrag(e, slug, itemId) {
+      // Não inicia arraste se clicou em botões ou inputs
+      if (e.target.closest('button, input')) return;
+      if (editingItemId || editingGroupId) return;
+
+      const sourceEl = e.currentTarget;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      let started = false;
+      let ghostEl = null;
+      let currentTarget = null;
+      let currentAction = null; // 'merge' | 'before' | 'after'
+
+      function clearDropHighlights() {
+        document.querySelectorAll('.drop-target-merge, .drop-target-before, .drop-target-after').forEach(el => {
+          el.classList.remove('drop-target-merge', 'drop-target-before', 'drop-target-after');
+        });
+      }
+
+      function onMove(ev) {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+
+        if (!started) {
+          if (Math.hypot(dx, dy) < 8) return;
+          started = true;
+          sourceEl.classList.add('is-dragging');
+
+          const rect = sourceEl.getBoundingClientRect();
+          ghostEl = sourceEl.cloneNode(true);
+          ghostEl.classList.add('drag-ghost');
+          ghostEl.style.width = rect.width + 'px';
+          ghostEl.style.left = rect.left + 'px';
+          ghostEl.style.top = rect.top + 'px';
+          document.body.appendChild(ghostEl);
+        }
+
+        if (ghostEl) {
+          const rect = sourceEl.getBoundingClientRect();
+          ghostEl.style.left = (rect.left + dx) + 'px';
+          ghostEl.style.top = (rect.top + dy) + 'px';
+        }
+
+        clearDropHighlights();
+        currentTarget = null;
+        currentAction = null;
+
+        // Detecta qual item está sob o ponteiro
+        const elementsBelow = document.elementsFromPoint(ev.clientX, ev.clientY);
+        const targetCard = elementsBelow.find(el =>
+          el.classList && el.classList.contains('task-item') && el.dataset.itemId !== itemId
+        );
+
+        if (targetCard) {
+          const tRect = targetCard.getBoundingClientRect();
+          const relY = (ev.clientY - tRect.top) / tRect.height;
+          currentTarget = targetCard.dataset.itemId;
+
+          // Zona central (25% a 75%) = Agrupar (Brave Tabs style)
+          if (relY >= 0.25 && relY <= 0.75) {
+            currentAction = 'merge';
+            targetCard.classList.add('drop-target-merge');
+          } else if (relY < 0.25) {
+            currentAction = 'before';
+            targetCard.classList.add('drop-target-before');
+          } else {
+            currentAction = 'after';
+            targetCard.classList.add('drop-target-after');
+          }
+        }
+      }
+
+      function onUp() {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+
+        if (!started) return;
+
+        sourceEl.classList.remove('is-dragging');
+        if (ghostEl) ghostEl.remove();
+        clearDropHighlights();
+
+        if (currentTarget && currentAction) {
+          applyDragDropAction(slug, itemId, currentTarget, currentAction);
+        }
+      }
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    }
+
+    function applyDragDropAction(slug, sourceId, targetId, action) {
+      const bloco = appState.blocos[slug];
+      if (!bloco || !bloco.itens[sourceId] || !bloco.itens[targetId]) return;
+
+      bloco.grupos = bloco.grupos || {};
+      const sourceItem = bloco.itens[sourceId];
+      const targetItem = bloco.itens[targetId];
+
+      if (action === 'merge') {
+        // Se o alvo já pertence a um grupo, adiciona o item arrastado ao mesmo grupo
+        let groupId = targetItem.grupo_id;
+        if (!groupId) {
+          groupId = 'grp_' + Date.now();
+          bloco.grupos[groupId] = {
+            nome: 'Novo Grupo',
+            aberto: true
+          };
+          targetItem.grupo_id = groupId;
+        }
+        sourceItem.grupo_id = groupId;
+        sourceItem.ordem = (targetItem.ordem ?? 0) + 0.1;
+        bloco.grupos[groupId].aberto = true;
+        showToast('Anotações agrupadas!', '#6366F1');
+      } else {
+        // Reordenar antes ou depois do item alvo
+        sourceItem.grupo_id = targetItem.grupo_id || null;
+        sourceItem.ordem = action === 'before'
+          ? (targetItem.ordem ?? 0) - 0.5
+          : (targetItem.ordem ?? 0) + 0.5;
+      }
+
+      // Normaliza índices de ordem
+      const sorted = Object.entries(bloco.itens).sort((a, b) => (a[1].ordem ?? 0) - (b[1].ordem ?? 0));
+      sorted.forEach(([, it], i) => { it.ordem = i; });
+
+      // Limpa grupos que ficaram com <= 1 membro
+      Object.keys(bloco.grupos).forEach(gId => {
+        const members = Object.values(bloco.itens).filter(i => i.grupo_id === gId);
+        if (members.length <= 1) {
+          members.forEach(i => i.grupo_id = null);
+          delete bloco.grupos[gId];
+        }
+      });
+
+      persistBlock(slug);
+      renderModalItems(slug);
+    }
+
+    // =========================================================================
+    // 10. CAPTURA POR VOZ (WEB SPEECH API)
     // =========================================================================
     let recognition = null;
     let isRecording = false;
@@ -927,7 +1510,7 @@
       recognition.onend = () => {
         isRecording = false;
         btn.classList.remove('recording-pulse');
-        input.placeholder = 'Ex: Comprar desinfetante, Pagar...';
+        input.placeholder = 'Ex: Comprar cebola, alho e azeite...';
         if (input.value.trim()) {
           const val = input.value;
           input.value = '';
@@ -939,7 +1522,7 @@
     }
 
     // =========================================================================
-    // 8. PARTÍCULAS EM CANVAS, TOAST E EXEMPLOS
+    // 11. PARTÍCULAS EM CANVAS, TOAST E EXEMPLOS
     // =========================================================================
     function spawnParticles(x, y, color) {
       const canvas = document.getElementById('particleCanvas');
@@ -990,10 +1573,10 @@
 
     function seedExamples() {
       const samples = [
-        'Comprar desinfetante',
+        'Comprar cebola, alho, tomate e azeite',
         'Pagar boleto da calça',
-        'Pesquisar depois sobre Pesquisa Censitária',
-        'Programar webhook da Vercel'
+        'Pesquisar sobre zelda e gta 6',
+        'Pesquisar sobre "Alexandre, o grande"'
       ];
       samples.forEach(s => handleNewNote(s));
     }
