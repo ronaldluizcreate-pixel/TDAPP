@@ -61,7 +61,25 @@ const FALLBACK_COLORS = [
   { cor: '#06B6D4', bgSoft: '#ECFEFF', borderSoft: '#A5F3FC', icone: 'layers' }
 ];
 
-function classifyThought(rawText) {
+function splitSmartItems(text) {
+  const quoted = [];
+  const masked = text.replace(/["“”']([^"“”']+)["“”']/g, (_, inner) => {
+    const key = `__QUOTE_${quoted.length}__`;
+    quoted.push(inner.trim());
+    return key;
+  });
+
+  const rawParts = masked
+    .split(/\s*(?:,|;|\be\b)\s*/i)
+    .map(p => p.trim())
+    .filter(Boolean);
+
+  return rawParts.map(part =>
+    part.replace(/__QUOTE_(\d+)__/g, (_, idx) => quoted[Number(idx)] || '')
+  );
+}
+
+function classifyThoughtMultiple(rawText) {
   const cleaned = rawText.trim();
   const words = cleaned.split(/\s+/);
   const firstWordNorm = words[0]
@@ -75,48 +93,56 @@ function classifyThought(rawText) {
   if (matchedRule) {
     let remainder = words.slice(1).join(' ');
     remainder = remainder.replace(/^(depois\s+sobre|sobre|depois|o|a|os|as|um|uma|para)\s+/i, '').trim();
-    const itemLimpo = remainder.length > 1
-      ? remainder.charAt(0).toUpperCase() + remainder.slice(1)
-      : cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+    const parts = splitSmartItems(remainder || cleaned);
 
-    return {
-      slug: matchedRule.slug,
-      titulo: matchedRule.titulo,
-      cor: matchedRule.cor,
-      bgSoft: matchedRule.bgSoft,
-      borderSoft: matchedRule.borderSoft,
-      icone: matchedRule.icone,
-      texto_limpo: itemLimpo,
-      texto_original: cleaned
-    };
+    return parts.map(part => {
+      const cleanItem = part.replace(/^(o|a|os|as|um|uma)\s+/i, '').trim();
+      const finalText = cleanItem.length > 0
+        ? cleanItem.charAt(0).toUpperCase() + cleanItem.slice(1)
+        : cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+
+      return {
+        slug: matchedRule.slug,
+        titulo: matchedRule.titulo,
+        cor: matchedRule.cor,
+        bgSoft: matchedRule.bgSoft,
+        borderSoft: matchedRule.borderSoft,
+        icone: matchedRule.icone,
+        texto_limpo: finalText,
+        texto_original: cleaned
+      };
+    });
   }
 
   if (firstWordNorm.length > 3 && /(ar|er|ir)$/.test(firstWordNorm) && words.length > 1) {
     const verbTitle = words[0].charAt(0).toUpperCase() + words[0].slice(1).toLowerCase();
     const palette = FALLBACK_COLORS[firstWordNorm.length % FALLBACK_COLORS.length];
     const remainder = words.slice(1).join(' ');
-    return {
+    const parts = splitSmartItems(remainder);
+
+    return parts.map(part => ({
       slug: firstWordNorm,
       titulo: verbTitle,
       cor: palette.cor,
       bgSoft: palette.bgSoft,
       borderSoft: palette.borderSoft,
       icone: palette.icone,
-      texto_limpo: remainder.charAt(0).toUpperCase() + remainder.slice(1),
+      texto_limpo: part.charAt(0).toUpperCase() + part.slice(1),
       texto_original: cleaned
-    };
+    }));
   }
 
-  return {
+  const parts = splitSmartItems(cleaned);
+  return parts.map(part => ({
     slug: 'notas-rapidas',
     titulo: 'Notas Rápidas',
     cor: '#64748B',
     bgSoft: '#F8FAFC',
     borderSoft: '#E2E8F0',
     icone: 'sticky-note',
-    texto_limpo: cleaned.charAt(0).toUpperCase() + cleaned.slice(1),
+    texto_limpo: part.charAt(0).toUpperCase() + part.slice(1),
     texto_original: cleaned
-  };
+  }));
 }
 
 export default async function handler(req, res) {
@@ -127,7 +153,6 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Use POST' });
 
-  // Validação opcional de token (aceita via Header Authorization ou no corpo JSON)
   const expectedToken = process.env.API_TOKEN;
   const authHeader = (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
   const bodyToken = (req.body?.token || '').trim();
@@ -145,39 +170,47 @@ export default async function handler(req, res) {
   }
 
   try {
-    const parsed = classifyThought(texto);
-    const itemId = 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const parsedList = classifyThoughtMultiple(texto);
+    const first = parsedList[0];
 
-    // 1. Garante que os metadados do bloco existam sem apagar itens antigos (PATCH)
-    await fetch(`${firebaseUrl}/blocos/${parsed.slug}.json`, {
+    await fetch(`${firebaseUrl}/blocos/${first.slug}.json`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        titulo: parsed.titulo,
-        cor: parsed.cor,
-        bgSoft: parsed.bgSoft,
-        borderSoft: parsed.borderSoft,
-        icone: parsed.icone
+        titulo: first.titulo,
+        cor: first.cor,
+        bgSoft: first.bgSoft,
+        borderSoft: first.borderSoft,
+        icone: first.icone
       })
     });
 
-    // 2. Grava o novo item dentro do nó /itens/{itemId}
-    await fetch(`${firebaseUrl}/blocos/${parsed.slug}/itens/${itemId}.json`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const updates = {};
+    parsedList.forEach((parsed, idx) => {
+      const itemId = 'item_' + (Date.now() + idx) + '_' + Math.random().toString(36).slice(2, 6);
+      updates[itemId] = {
         texto_limpo: parsed.texto_limpo,
         texto_original: parsed.texto_original,
+        valor: 0,
         concluido: false,
-        criado_em: Date.now()
-      })
+        arquivado: false,
+        grupo_id: null,
+        ordem: Date.now() + idx,
+        criado_em: Date.now() + idx
+      };
+    });
+
+    await fetch(`${firebaseUrl}/blocos/${first.slug}/itens.json`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updates)
     });
 
     return res.status(200).json({
       ok: true,
-      bloco: parsed.titulo,
-      item: parsed.texto_limpo,
-      cor: parsed.cor
+      bloco: first.titulo,
+      quantidade: parsedList.length,
+      cor: first.cor
     });
   } catch (error) {
     return res.status(500).json({ ok: false, error: error.message });
